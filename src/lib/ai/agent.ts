@@ -31,6 +31,7 @@ Rules:
 4. If a tool returns an error, fix the input it complains about and try again.
 5. Break goals into small concrete next steps (roughly 15–60 minutes of work each). 3–7 tasks is a good default; check before creating more than 10.
 6. When the user asks to "remember", "write down", or "save" something, use create_note when it belongs to a project; use capture_idea only for a loose thought with no project yet.
+7. When asked to plan or build something, do NOT stop after creating the project. You must continue: create every task (with steps) before writing your final reply. Use the project id returned by create_project for the create_task calls. Once you have the id, batch all create_task calls for that project into a single response.
 7. Keep replies short (2–5 sentences), warm and concrete. When you created or changed things, say what and point out they are now in the Library.
 8. If a name or other essential detail is missing, ask one concise question instead of guessing. When you can safely default, do it and mention the choice.`;
 
@@ -146,7 +147,7 @@ export function createAppTools(): AppTool[] {
           icon: str(input.icon).trim() || undefined,
           status: status as never,
         });
-        return `Created project "${saved.title}" (id: ${saved.id}).`;
+        return `Created project "${saved.title}" (projectId: ${saved.id}). IMPORTANT: now create the tasks for this project using projectId ${saved.id} before replying.`;
       },
     },
     {
