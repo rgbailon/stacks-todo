@@ -49,6 +49,12 @@ export interface ProjectDTO {
   stats: ProjectStats;
 }
 
+export interface TaskStep {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
 export interface TaskDTO {
   id: string;
   projectId: string;
@@ -57,6 +63,7 @@ export interface TaskDTO {
   position: number;
   createdAt: string;
   completedAt: string | null;
+  steps: TaskStep[];
 }
 
 export interface NoteDTO {
@@ -109,6 +116,8 @@ export interface TaskPatch {
   status?: TaskStatus;
   /** Move this task to the front of the queue ("do this next"). */
   makeNext?: boolean;
+  /** Replace the task's step checklist. */
+  steps?: TaskStep[];
 }
 
 export interface NoteInput {

@@ -38,7 +38,7 @@ const projectDto = (id, input = {}) => ({
   stats: { total: 0, done: 0, doing: 0, notes: 0 },
 });
 
-const taskDto = (id, projectId, title) => ({
+const taskDto = (id, projectId, title, steps = []) => ({
   id,
   projectId,
   title,
@@ -46,6 +46,7 @@ const taskDto = (id, projectId, title) => ({
   position: 1,
   createdAt: NOW,
   completedAt: null,
+  steps,
 });
 
 const noteDto = (id, projectId, input = {}) => ({
@@ -80,10 +81,10 @@ export async function invoke(cmd, args = {}) {
     case "create_project":
       return projectDto(`p_${Date.now().toString(36)}`, args.input);
     case "create_task":
-      return taskDto(`t_${Date.now().toString(36)}`, args.projectId, args.title);
+      return taskDto(`t_${Date.now().toString(36)}`, args.projectId, args.title, args.steps ?? []);
     case "update_task":
       return {
-        ...taskDto(args.id, "p_1", args.patch?.title ?? "Stub task"),
+        ...taskDto(args.id, "p_1", args.patch?.title ?? "Stub task", args.patch?.steps ?? []),
         status: args.patch?.status ?? "todo",
       };
     case "create_note":

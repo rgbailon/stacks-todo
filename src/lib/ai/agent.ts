@@ -18,6 +18,7 @@ Your job: help the user create and organize PROJECTS, TASKS, and NOTES using you
 How Stacks works:
 - A project has a title, description, category, cover palette, icon and status (active | paused | completed).
 - A project's plan is an ordered list of tasks. Task statuses: todo (unstarted), doing (in motion), done. New tasks are added as todo; the first todo is "up next".
+- A task can carry a checklist of steps (subtasks). When a goal has clear sub-steps, add them to the task so the user can tick them off. Use create_task's 'steps' array or update_task's 'steps'.
 - Notes live inside a project. A note has a title, a body, and an optional pinned flag. Use notes for reference material, decisions, checklists, and longer thoughts; use tasks for actionable next steps.
 - Categories: development, business, idea, learning, personal.
 - Cover palettes: ember, moss, ocean, plum, amber, rose, teal, graphite.
@@ -172,7 +173,7 @@ export function createAppTools(): AppTool[] {
             status: detail.project.status,
             stats: detail.project.stats,
           },
-          tasks: detail.tasks.map((t) => ({ id: t.id, title: t.title, status: t.status, position: t.position })),
+          tasks: detail.tasks.map((t) => ({ id: t.id, title: t.title, status: t.status, position: t.position, steps: t.steps })),
           notes: detail.notes.map((n) => ({
             id: n.id,
             title: n.title,
@@ -193,6 +194,16 @@ export function createAppTools(): AppTool[] {
           properties: {
             projectId: { type: "string", description: "Project id from list_projects" },
             title: { type: "string", description: "The task — small and concrete (~15–60 min of work)" },
+            steps: {
+              type: "array",
+              description: "Optional checklist of steps that make up this task (each becomes a subtask).",
+              items: {
+                type: "object",
+                properties: { title: { type: "string", description: "Step title" } },
+                required: ["title"],
+                additionalProperties: false,
+              },
+            },
           },
           required: ["projectId", "title"],
           additionalProperties: false,
@@ -201,11 +212,17 @@ export function createAppTools(): AppTool[] {
       execute: async (input) => {
         const projectId = requiredText(input.projectId, "projectId", MAX_TITLE);
         const title = requiredText(input.title, "title", MAX_TITLE);
+        const steps = Array.isArray(input.steps)
+          ? input.steps
+              .map((s) => (s && typeof s === "object" ? String((s as Record<string, unknown>).title ?? "").trim() : ""))
+              .filter(Boolean)
+              .map((t, i) => ({ id: `s_${i}`, title: t, done: false }))
+          : undefined;
         // Resolves the "not found" case with a clear message before creating.
         const detail = await api.projects.get(projectId);
-        const created = await api.tasks.create(projectId, title);
+        const created = await api.tasks.create(projectId, title, steps);
         if (!created) throw new ToolInputError(`Project ${projectId} no longer exists.`);
-        return `Added task "${created.title}" (id: ${created.id}) to project "${detail.project.title}".`;
+        return `Added task "${created.title}" (id: ${created.id})${steps ? ` with ${steps.length} step(s)` : ""} to project "${detail.project.title}".`;
       },
     },
     {
@@ -220,6 +237,19 @@ export function createAppTools(): AppTool[] {
             title: { type: "string", description: "New task title" },
             status: { type: "string", enum: ["todo", "doing", "done"], description: "New task status" },
             makeNext: { type: "boolean", description: "Move this task to the front of the todo queue" },
+            steps: {
+              type: "array",
+              description: "Replace the task's step checklist.",
+              items: {
+                type: "object",
+                properties: {
+                  title: { type: "string", description: "Step title" },
+                  done: { type: "boolean", description: "Whether the step is complete" },
+                },
+                required: ["title"],
+                additionalProperties: false,
+              },
+            },
           },
           required: ["taskId"],
           additionalProperties: false,
@@ -238,6 +268,17 @@ export function createAppTools(): AppTool[] {
           patch.status = status;
         }
         if (input.makeNext != null) patch.makeNext = input.makeNext === true;
+        if (Array.isArray(input.steps)) {
+          patch.steps = input.steps
+            .map((s, i) => {
+              if (!s || typeof s !== "object") return null;
+              const rec = s as Record<string, unknown>;
+              const t = String(rec.title ?? "").trim();
+              if (!t) return null;
+              return { id: String(rec.id ?? `s_${i}`), title: t, done: rec.done === true };
+            })
+            .filter((x): x is { id: string; title: string; done: boolean } => x !== null);
+        }
         if (Object.keys(patch).length === 0) {
           throw new ToolInputError("Provide at least one of `title`, `status`, or `makeNext`.");
         }

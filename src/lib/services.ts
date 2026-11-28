@@ -9,6 +9,7 @@ import type {
   ProjectInput,
   TaskDTO,
   TaskPatch,
+  TaskStep,
 } from "@/lib/types";
 
 export class ApiError extends Error {
@@ -40,7 +41,7 @@ class ProjectService {
 }
 
 class TaskService {
-  create(projectId: string, title: string): Promise<TaskDTO> { return call("create_task", { projectId, title }); }
+  create(projectId: string, title: string, steps?: TaskStep[]): Promise<TaskDTO> { return call("create_task", { projectId, title, steps: steps ?? [] }); }
   update(id: string, patch: TaskPatch): Promise<TaskDTO> { return call("update_task", { id, patch }); }
   remove(id: string): Promise<{ ok: boolean }> { return call("delete_task", { id }).then(() => ({ ok: true })); }
 }

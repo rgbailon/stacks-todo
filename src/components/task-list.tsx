@@ -136,6 +136,7 @@ function TaskRow({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(task.title);
   const [busy, setBusy] = useState(false);
+  const [newStep, setNewStep] = useState("");
 
   const run = async (patch: TaskPatch) => {
     setBusy(true);
@@ -149,14 +150,31 @@ function TaskRow({
     if (title && title !== task.title) await run({ title });
   };
 
+  const toggleStep = async (idx: number) => {
+    const steps = task.steps.map((s, i) => (i === idx ? { ...s, done: !s.done } : s));
+    await run({ steps });
+  };
+  const addStep = async () => {
+    const t = newStep.trim();
+    if (!t) return;
+    const steps = [...task.steps, { id: `s_${Date.now()}`, title: t, done: false }];
+    setNewStep("");
+    await run({ steps });
+  };
+  const removeStep = async (idx: number) => {
+    const steps = task.steps.filter((_, i) => i !== idx);
+    await run({ steps });
+  };
+
   return (
     <div
       className={cx(
-        "group flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-ink/[0.03]",
+        "group rounded-lg px-2 py-1.5 transition-colors hover:bg-ink/[0.03]",
         isNext && "bg-ember/[0.05] ring-1 ring-ember/15",
         busy && "pointer-events-none opacity-60",
       )}
     >
+      <div className="flex items-center gap-2.5">
       <button
         type="button"
         title={task.isDone ? "Reopen task" : "Mark done"}
@@ -244,6 +262,51 @@ function TaskRow({
         >
           <Trash2 size={13} />
         </IconButton>
+      </div>
+      </div>
+
+      {task.steps.length > 0 && (
+        <div className="ml-7 mt-1 space-y-0.5">
+          {task.steps.map((step, idx) => (
+            <div key={step.id} className="group/step flex items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => void toggleStep(idx)}
+                className={cx(
+                  "grid size-4 shrink-0 place-items-center rounded border transition-colors",
+                  step.done ? "border-moss bg-moss text-white" : "border-ink/25 hover:border-moss",
+                )}
+              >
+                {step.done && <Check size={9} strokeWidth={3.5} />}
+              </button>
+              <span className={cx("min-w-0 flex-1 truncate", step.done && "text-ink-soft line-through")}>
+                {step.title}
+              </span>
+              <button
+                type="button"
+                onClick={() => void removeStep(idx)}
+                className="shrink-0 text-ink-soft/0 transition-colors group-hover/step:text-ink-soft/60 hover:!text-[#A93B2A]"
+                aria-label="Remove step"
+              >
+                <Trash2 size={11} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="ml-7 mt-1 flex gap-2">
+        <Input
+          value={newStep}
+          onChange={(e) => setNewStep(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void addStep(); } }}
+          placeholder="Add a step…"
+          className="h-7 flex-1 py-1 text-xs"
+          maxLength={300}
+        />
+        <Button variant="ghost" size="sm" onClick={() => void addStep()} disabled={!newStep.trim() || busy}>
+          <Plus size={12} />
+        </Button>
       </div>
     </div>
   );
