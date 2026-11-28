@@ -169,7 +169,7 @@ export default function ChatPage() {
     return (
       <div className="animate-fade-up">
         <header>
-          <h1 className="font-display text-3xl font-semibold text-ink sm:text-4xl">Chat</h1>
+          <h1 className="font-display text-2xl font-semibold leading-tight text-ink sm:text-3xl">Chat</h1>
           <p className="mt-1.5 text-sm text-ink-soft">
             An AI that can build your library — projects, tasks, and thinking out loud.
           </p>
@@ -211,7 +211,7 @@ export default function ChatPage() {
     <div className="animate-fade-up">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold text-ink sm:text-4xl">Chat</h1>
+          <h1 className="font-display text-2xl font-semibold leading-tight text-ink sm:text-3xl">Chat</h1>
           <p className="mt-1.5 text-sm text-ink-soft">
             Ask for projects, tasks, and notes — you&apos;ll see every tool call as it runs.
           </p>
@@ -353,7 +353,7 @@ export default function ChatPage() {
             <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-card text-ink-soft ring-1 ring-line">
               <Sparkles size={20} />
             </div>
-            <p className="mt-3 font-display text-lg font-semibold text-ink">What should we build?</p>
+            <p className="mt-3 font-display text-base font-semibold leading-tight text-ink">What should we build?</p>
             <p className="mt-1 text-sm leading-relaxed text-ink-soft">
               I can draft a project, break it into small tasks, write a note, or answer what&apos;s already on your shelf.
             </p>
