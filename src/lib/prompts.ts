@@ -146,3 +146,65 @@ export class PromptStore {
 
 /** The app-wide library. */
 export const promptStore = new PromptStore();
+
+/**
+ * Built-in skills the user can drop into any prompt. Each skill is a short
+ * instruction block that shapes how the agent approaches the task.
+ */
+export interface Skill {
+  id: string;
+  name: string;
+  description: string;
+  body: string;
+}
+
+export const SKILLS: Skill[] = [
+  {
+    id: "project-planner",
+    name: "Project planner",
+    description: "Break a goal into small, ordered, concrete tasks.",
+    body:
+      "Act as an expert project planner. Break the goal into 3–7 small, concrete tasks (15–60 minutes each), ordered by dependency. " +
+      "Give each task a clear action verb and a measurable outcome. Avoid vague tasks like \"research\" or \"think about\".",
+  },
+  {
+    id: "note-writer",
+    name: "Note writer",
+    description: "Write a clear, well-structured note.",
+    body:
+      "Act as a careful note-taker. Write a clear, well-structured note with a short title, a one-line summary, and " +
+      "bullet points for the key details. Keep it scannable and avoid filler.",
+  },
+  {
+    id: "task-breaker",
+    name: "Task breaker",
+    description: "Split a big task into tiny next steps.",
+    body:
+      "Act as a task decomposition expert. Split the given task into the smallest possible next steps, each taking under 30 minutes. " +
+      "Order them so each step unblocks the next.",
+  },
+  {
+    id: "brainstormer",
+    name: "Brainstormer",
+    description: "Generate many diverse ideas.",
+    body:
+      "Act as a creative brainstormer. Generate at least 10 diverse ideas, mixing obvious and surprising ones. " +
+      "Group them by theme and flag the top 3 most promising.",
+  },
+  {
+    id: "reviewer",
+    name: "Reviewer",
+    description: "Critique a plan and suggest improvements.",
+    body:
+      "Act as a thorough reviewer. Critique the plan for gaps, risks, and missing steps. Suggest concrete improvements " +
+      "and call out anything that is over-engineered or unnecessary.",
+  },
+  {
+    id: "summarizer",
+    name: "Summarizer",
+    description: "Condense content into a short summary.",
+    body:
+      "Act as a summarizer. Condense the content into 3–5 sentences that capture the key points, decisions, and next actions. " +
+      "Drop filler and repetition.",
+  },
+];

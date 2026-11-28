@@ -9,7 +9,7 @@ import { Pencil, Plus, StickyNote, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSyncExternalStore } from "react";
 import { Button, IconButton, Modal, Spinner, Textarea, Input } from "@/components/ui";
-import { promptStore, type SavedPrompt } from "@/lib/prompts";
+import { promptStore, SKILLS, type SavedPrompt } from "@/lib/prompts";
 import { toast } from "@/lib/toast";
 import { cx, timeAgo } from "@/lib/utils";
 
@@ -34,6 +34,7 @@ export function PromptLibrary({
   const [draftId, setDraftId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [skillId, setSkillId] = useState("");
   const [saving, setSaving] = useState(false);
   const [armedId, setArmedId] = useState<string | null>(null);
 
@@ -42,6 +43,7 @@ export function PromptLibrary({
       setView("list");
       setDraftId(null);
       setArmedId(null);
+      setSkillId("");
     }
   }, [open]);
 
@@ -55,6 +57,7 @@ export function PromptLibrary({
     setDraftId(null);
     setTitle("");
     setBody("");
+    setSkillId("");
     setView("editor");
   };
 
@@ -62,7 +65,15 @@ export function PromptLibrary({
     setDraftId(prompt.id);
     setTitle(prompt.title);
     setBody(prompt.body);
+    setSkillId("");
     setView("editor");
+  };
+
+  const applySkill = (id: string) => {
+    setSkillId(id);
+    const skill = SKILLS.find((s) => s.id === id);
+    if (!skill) return;
+    setBody((prev) => (prev.trim() ? `${skill.body}\n\n${prev}` : skill.body));
   };
 
   const save = async () => {
@@ -186,6 +197,23 @@ export function PromptLibrary({
               placeholder="e.g. Project brief"
               maxLength={160}
             />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-ink-soft">
+              Skill (optional)
+            </span>
+            <select
+              value={skillId}
+              onChange={(e) => applySkill(e.target.value)}
+              className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink outline-none focus:border-ink/40"
+            >
+              <option value="">— none —</option>
+              {SKILLS.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} — {s.description}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="block">
             <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-ink-soft">

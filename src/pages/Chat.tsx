@@ -9,7 +9,7 @@ import { PromptLibrary } from "@/components/prompt-library";
 import { Button, Chip, EmptyState, Spinner, Textarea } from "@/components/ui";
 import { runAgent, type AgentToolEvent } from "@/lib/ai/agent";
 import { providersFromEnv, readAiEnv, type AiEnv, type ChatProvider, type ChatTurn, type OpenCodeModel } from "@/lib/ai/providers";
-import { promptStore } from "@/lib/prompts";
+import { promptStore, SKILLS } from "@/lib/prompts";
 
 type Entry =
   | { kind: "user"; text: string }
@@ -59,6 +59,7 @@ export default function ChatPage() {
   });
   const [modelsLoading, setModelsLoading] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [skillsOpen, setSkillsOpen] = useState(false);
   const [draftUrl, setDraftUrl] = useState(connUrl);
   const [draftPw, setDraftPw] = useState(connPw);
 
@@ -250,6 +251,9 @@ export default function ChatPage() {
           {provider?.id === "opencode" && modelsLoading && (
             <span className="text-[11px] text-ink-soft/70">loading models…</span>
           )}
+          <Button variant="ghost" size="sm" onClick={() => setSkillsOpen((v) => !v)}>
+            <Sparkles size={13} /> Skills
+          </Button>
           <Button variant="ghost" size="sm" onClick={() => { setDraftUrl(connUrl); setDraftPw(connPw); setSettingsOpen((v) => !v); }}>
             <Wrench size={13} /> Connection
           </Button>
@@ -261,6 +265,30 @@ export default function ChatPage() {
           </Button>
         </div>
       </header>
+
+      {skillsOpen && (
+        <div className="mt-4 rounded-2xl border border-line bg-card p-4">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-soft">Skills</p>
+          <p className="mt-1 text-xs text-ink-soft">Pick a skill to drop its instructions into the composer.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {SKILLS.map((skill) => (
+              <button
+                key={skill.id}
+                type="button"
+                onClick={() => {
+                  setInput((prev) => (prev ? `${prev}\n\n${skill.body}` : skill.body));
+                  setSkillsOpen(false);
+                  setTimeout(() => composerRef.current?.focus(), 0);
+                }}
+                className="rounded-xl border border-line bg-white/60 p-3 text-left transition hover:border-ink/30"
+              >
+                <span className="block text-sm font-semibold text-ink">{skill.name}</span>
+                <span className="mt-0.5 block text-xs text-ink-soft">{skill.description}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {settingsOpen && (
         <div className="mt-4 rounded-2xl border border-line bg-card p-4">
@@ -387,13 +415,13 @@ export default function ChatPage() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
-            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+            if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               void send(input);
             }
           }}
           rows={2}
-          maxLength={4000}
+          maxLength={20000}
           placeholder={`Ask ${provider.label} to create a project, add tasks, or just think…`}
           className="min-h-[56px] flex-1 resize-none"
         />
@@ -401,7 +429,7 @@ export default function ChatPage() {
           {busy ? <Spinner /> : <Send size={15} />} Send
         </Button>
       </form>
-      <p className="mt-2 text-right text-[11px] text-ink-soft/70">⌘/Ctrl + Enter to send</p>
+      <p className="mt-2 text-right text-[11px] text-ink-soft/70">Enter to send · Shift+Enter for a new line</p>
 
       <PromptLibrary open={libraryOpen} onClose={() => setLibraryOpen(false)} onUse={insertPrompt} />
     </div>

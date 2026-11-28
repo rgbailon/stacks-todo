@@ -48,11 +48,11 @@ export class ToolInputError extends Error {
 
 const str = (value: unknown): string => (value == null ? "" : String(value));
 
-const MAX_TITLE = 200;
-const MAX_NOTE_CONTENT = 20_000;
-const MAX_IDEA_TEXT = 2_000;
-/** Notes are sent to the model as context; keep one huge note from eating the prompt. */
-const NOTE_PREVIEW = 4_000;
+const MAX_TITLE = 1_000;
+const MAX_NOTE_CONTENT = 200_000;
+const MAX_IDEA_TEXT = 20_000;
+/** Notes are sent to the model as context; keep the preview generous. */
+const NOTE_PREVIEW = 40_000;
 
 function requiredText(value: unknown, field: string, max: number): string {
   const text = str(value).trim();
@@ -375,7 +375,7 @@ export async function runAgent(options: RunAgentOptions): Promise<AgentRunResult
   const byName = new Map(tools.map((t) => [t.spec.name, t]));
   const turns: ChatTurn[] = [...options.history, { role: "user", content: options.userText }];
   const toolEvents: AgentToolEvent[] = [];
-  const maxTurns = options.maxTurns ?? 8;
+  const maxTurns = options.maxTurns ?? 12;
 
   const finish = (reply: string, error?: string): AgentRunResult => ({
     reply,
