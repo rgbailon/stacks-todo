@@ -27,7 +27,15 @@ function parseEnv(text) {
 }
 
 async function main() {
-  const env = parseEnv(await readFile(".env", "utf8"));
+  // .env is optional — fall back to the process environment; without a
+  // configured URL the check skips (same convention as check:opencode).
+  let text = "";
+  try {
+    text = await readFile(".env", "utf8");
+  } catch {
+    /* no .env file */
+  }
+  const env = { ...parseEnv(text), ...process.env };
   const url = (env.OPENCODE_SERVER_URL || "").trim().replace(/\/+$/, "");
   const password = env.OPENCODE_PASSWORD || env.OPENCODE_SERVER_PASSWORD || "";
   if (!url) {

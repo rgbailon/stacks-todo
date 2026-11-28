@@ -10,6 +10,14 @@
     <style>
       :root { --font-fraunces: "Fraunces", Georgia, serif; --font-inter: "Inter", system-ui, sans-serif; }
     </style>
+    <script>
+      // Apply the saved theme before first paint so there is no flash.
+      try {
+        var mode = localStorage.getItem("stacks.theme") || "system";
+        var dark = mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        if (dark) document.documentElement.classList.add("dark");
+      } catch (e) { /* private mode — fall back to light */ }
+    </script>
   </head>
   <body class="bg-paper font-sans text-ink antialiased">
     <div id="root"></div>

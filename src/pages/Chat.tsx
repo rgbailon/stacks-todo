@@ -3,13 +3,15 @@
  * OpenCode server), ask for projects and tasks, watch the tool calls run.
  * Everything it creates lands in the same library the rest of the app reads.
  */
-import { AlertCircle, Bookmark, Bot, RotateCcw, Send, Sparkles, Wrench } from "lucide-react";
+import { AlertCircle, Bookmark, Bot, RotateCcw, Send, Settings, Sparkles, Wrench } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { AiSettingsDialog } from "@/components/ai-settings";
 import { PromptLibrary } from "@/components/prompt-library";
 import { Button, Chip, EmptyState, Spinner, Textarea } from "@/components/ui";
 import { runAgent, type AgentToolEvent } from "@/lib/ai/agent";
 import { invoke } from "@tauri-apps/api/core";
-import { providersFromEnv, readAiEnv, type AiEnv, type ChatProvider, type ChatTurn, type OpenCodeModel } from "@/lib/ai/providers";
+import { providersFromEnv, type ChatProvider, type ChatTurn, type OpenCodeModel } from "@/lib/ai/providers";
+import { aiSettings, resolveAiEnv } from "@/lib/ai-settings";
 import { promptStore, SKILLS } from "@/lib/prompts";
 import { cx } from "@/lib/utils";
 
@@ -29,24 +31,14 @@ const SUGGESTIONS = [
 const toolLabel = (name: string) => name.replace(/_/g, " ");
 
 export default function ChatPage() {
-  // Allow overriding the OpenCode connection at runtime (stored in localStorage)
-  // so the app keeps working even if the build-time .env is stale.
-  const [connUrl, setConnUrl] = useState<string>(() => {
-    try { return localStorage.getItem("stacks.opencode.url") || readAiEnv().opencodeUrl || ""; }
-    catch { return readAiEnv().opencodeUrl || ""; }
-  });
-  const [connPw, setConnPw] = useState<string>(() => {
-    try { return localStorage.getItem("stacks.opencode.password") || readAiEnv().opencodePassword || ""; }
-    catch { return readAiEnv().opencodePassword || ""; }
-  });
-  const env = useMemo<AiEnv>(() => {
-    const base = readAiEnv();
-    return {
-      ...base,
-      opencodeUrl: connUrl.trim().replace(/\/+$/, "") || base.opencodeUrl,
-      opencodePassword: connPw || base.opencodePassword,
-    };
-  }, [connUrl, connPw]);
+  // Single source of runtime overrides: the Settings dialog and the
+  // Connection panel both write the aiSettings store (which migrates the
+  // legacy stacks.opencode.* keys on first load); resolveAiEnv layers the
+  // overrides over the build-time .env — no restart needed.
+  const savedSettings = useSyncExternalStore(aiSettings.subscribe, aiSettings.getSnapshot, aiSettings.getSnapshot);
+  const env = useMemo(() => resolveAiEnv(savedSettings), [savedSettings]);
+  const connUrl = savedSettings.opencodeServerUrl;
+  const connPw = savedSettings.opencodePassword;
   const providers = useMemo(() => providersFromEnv(env), [env]);
   const [providerId, setProviderId] = useState(() => providers[0]?.id ?? "");
   const provider: ChatProvider | null = providers.find((p) => p.id === providerId) ?? providers[0] ?? null;
@@ -118,6 +110,7 @@ export default function ChatPage() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const turnsRef = useRef<ChatTurn[]>([]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
@@ -219,40 +212,46 @@ export default function ChatPage() {
   if (providers.length === 0 || !provider) {
     return (
       <div className="animate-fade-up">
-        <header>
-          <h1 className="font-display text-2xl font-semibold leading-tight text-ink sm:text-3xl">Chat</h1>
-          <p className="mt-1.5 text-sm text-ink-soft">
-            An AI that can build your library — projects, tasks, and thinking out loud.
-          </p>
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="font-display text-2xl font-semibold leading-tight text-ink sm:text-3xl">Chat</h1>
+            <p className="mt-1.5 text-sm text-ink-soft">
+              An AI that can build your library — projects, tasks, and thinking out loud.
+            </p>
+          </div>
+          <Button variant="ghost" size="sm" onClick={() => setAiSettingsOpen(true)}>
+            <Settings size={13} /> Settings
+          </Button>
         </header>
         <div className="mt-8 rounded-2xl border border-line bg-card p-4 sm:p-6">
           <EmptyState
             icon={Bot}
             title="Connect an AI to start chatting"
-            body="Stacks talks to either Anthropic directly or your local OpenCode server. Configure one of them below and restart the app."
+            body="Stacks talks to either Anthropic directly or your local OpenCode server. Add credentials in Settings (applies instantly) or in .env."
           >
             <div className="mt-4 grid w-full max-w-3xl gap-3 text-left sm:grid-cols-2">
               <SetupCard
                 title="Anthropic"
                 lines={["ANTHROPIC_API_KEY=sk-ant-…", "# optional: ANTHROPIC_MODEL=claude-sonnet-4-5"]}
-                note="Create a key at console.anthropic.com, put it in .env, restart."
+                note="Create a key at console.anthropic.com, then paste it in Settings (or .env + restart)."
               />
               <SetupCard
                 title="OpenCode (local)"
                 lines={[
                   "# 1. start the server (same password both sides):",
                   "OPENCODE_PASSWORD=your-secret opencode serve --port 4096 --cors tauri://localhost --cors http://localhost:1420",
-                  "# 2. point Stacks at it (.env):",
+                  "# 2. point Stacks at it (.env) or use Settings:",
                   "OPENCODE_SERVER_URL=http://127.0.0.1:4096",
                   "OPENCODE_PASSWORD=your-secret",
                   "# optional model (provider/model):",
                   "OPENCODE_MODEL=provider/model",
                 ]}
-                note="The app sends OPENCODE_PASSWORD as HTTP Basic (user “opencode”). Restart after saving .env; models come from whatever opencode has authenticated. Set OPENCODE_MODEL when the server default is not the one you want."
+                note="The app sends OPENCODE_PASSWORD as HTTP Basic (user “opencode”). Put the URL + password in Settings (instant) or .env (restart); models come from whatever opencode has authenticated. Set OPENCODE_MODEL when the server default is not the one you want."
               />
             </div>
           </EmptyState>
         </div>
+        <AiSettingsDialog open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} />
       </div>
     );
   }
@@ -308,6 +307,9 @@ export default function ChatPage() {
           <Button variant="ghost" size="sm" onClick={() => { setDraftUrl(connUrl); setDraftPw(connPw); setSettingsOpen((v) => !v); }}>
             <Wrench size={13} /> Connection
           </Button>
+          <Button variant="ghost" size="sm" onClick={() => setAiSettingsOpen(true)}>
+            <Settings size={13} /> Settings
+          </Button>
           <Button variant="ghost" size="sm" onClick={() => setLibraryOpen(true)}>
             <Bookmark size={13} /> Prompts
           </Button>
@@ -331,7 +333,7 @@ export default function ChatPage() {
                   setSkillsOpen(false);
                   setTimeout(() => composerRef.current?.focus(), 0);
                 }}
-                className="rounded-xl border border-line bg-white/60 p-3 text-left transition hover:border-ink/30"
+                className="rounded-xl border border-line bg-card/60 p-3 text-left transition hover:border-ink/30"
               >
                 <span className="block text-sm font-semibold text-ink">{skill.name}</span>
                 <span className="mt-0.5 block text-xs text-ink-soft">{skill.description}</span>
@@ -351,7 +353,7 @@ export default function ChatPage() {
                 value={draftUrl}
                 onChange={(e) => setDraftUrl(e.target.value)}
                 placeholder="http://127.0.0.1:4097"
-                className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 font-mono text-xs text-ink outline-none focus:border-ink/40"
+                className="mt-1 w-full rounded-xl border border-line bg-card px-3 py-2 font-mono text-xs text-ink outline-none focus:border-ink/40"
               />
             </label>
             <label className="block text-xs text-ink-soft">
@@ -361,7 +363,7 @@ export default function ChatPage() {
                 value={draftPw}
                 onChange={(e) => setDraftPw(e.target.value)}
                 placeholder="password"
-                className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 font-mono text-xs text-ink outline-none focus:border-ink/40"
+                className="mt-1 w-full rounded-xl border border-line bg-card px-3 py-2 font-mono text-xs text-ink outline-none focus:border-ink/40"
               />
             </label>
           </div>
@@ -396,16 +398,11 @@ export default function ChatPage() {
               variant="accent"
               size="sm"
               onClick={() => {
-                const url = draftUrl.trim().replace(/\/+$/, "");
-                const pw = draftPw.trim();
-                try {
-                  if (url) localStorage.setItem("stacks.opencode.url", url);
-                  else localStorage.removeItem("stacks.opencode.url");
-                  if (pw) localStorage.setItem("stacks.opencode.password", pw);
-                  else localStorage.removeItem("stacks.opencode.password");
-                } catch { /* ignore */ }
-                setConnUrl(url);
-                setConnPw(pw);
+                // Same store the Settings dialog writes — one override source.
+                aiSettings.save({
+                  opencodeServerUrl: draftUrl.trim().replace(/\/+$/, ""),
+                  opencodePassword: draftPw.trim(),
+                });
                 setSettingsOpen(false);
               }}
             >
@@ -457,7 +454,7 @@ export default function ChatPage() {
                       key={p.id}
                       type="button"
                       onClick={() => insertPrompt(p.body)}
-                      className="rounded-xl border border-dashed border-line bg-white/60 px-3.5 py-2.5 text-left transition hover:border-ink/30"
+                      className="rounded-xl border border-dashed border-line bg-card/60 px-3.5 py-2.5 text-left transition hover:border-ink/30"
                     >
                       <span className="block truncate text-sm font-medium text-ink">{p.title}</span>
                       <span className="mt-0.5 block truncate text-xs text-ink-soft">
@@ -509,13 +506,14 @@ export default function ChatPage() {
       <p className="mt-2 text-right text-[11px] text-ink-soft/70">Enter to send · Shift+Enter for a new line</p>
 
       <PromptLibrary open={libraryOpen} onClose={() => setLibraryOpen(false)} onUse={insertPrompt} />
+      <AiSettingsDialog open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} />
     </div>
   );
 }
 
 function SetupCard({ title, lines, note }: { title: string; lines: string[]; note: string }) {
   return (
-    <div className="rounded-xl border border-line bg-white/60 p-4">
+    <div className="rounded-xl border border-line bg-card/60 p-4">
       <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-soft">{title}</p>
       <div className="mt-2 space-y-1">
         {lines.map((line) => (
@@ -555,15 +553,15 @@ function ChatEntry({ entry }: { entry: Entry }) {
   }
   if (entry.kind === "tool") {
     return (
-      <div className="flex items-center gap-2.5 rounded-xl border border-line bg-white/70 px-3 py-2 text-xs">
-        <Wrench size={13} className={entry.ok ? "shrink-0 text-moss" : "shrink-0 text-[#A93B2A]"} />
+      <div className="flex items-center gap-2.5 rounded-xl border border-line bg-card/70 px-3 py-2 text-xs">
+        <Wrench size={13} className={entry.ok ? "shrink-0 text-moss" : "shrink-0 text-danger-ink"} />
         <span className="shrink-0 font-semibold uppercase tracking-wide text-ink">{toolLabel(entry.name)}</span>
-        <span className={`truncate ${entry.ok ? "text-ink-soft" : "text-[#A93B2A]"}`}>{entry.summary}</span>
+        <span className={`truncate ${entry.ok ? "text-ink-soft" : "text-danger-ink"}`}>{entry.summary}</span>
       </div>
     );
   }
   return (
-    <div className="flex items-start gap-2.5 rounded-xl border border-[#A93B2A]/30 bg-[#A93B2A]/[0.06] px-3 py-2.5 text-xs text-[#8C2F21]">
+    <div className="flex items-start gap-2.5 rounded-xl border border-danger-ink/30 bg-danger-ink/[0.07] px-3 py-2.5 text-xs text-danger-ink">
       <AlertCircle size={14} className="mt-0.5 shrink-0" />
       <span className="leading-relaxed">{entry.text}</span>
     </div>

@@ -134,7 +134,7 @@ export function Markdown({ text, className }: { text: string; className?: string
                     ) : (
                       <span className={cx(
                         "mt-0.5 grid size-4 shrink-0 place-items-center rounded border",
-                        item.checked ? "border-moss bg-moss text-white" : "border-ink/25 bg-white/60",
+                        item.checked ? "border-moss bg-moss text-paper" : "border-ink/25 bg-card/60",
                       )}>
                         {item.checked && <Check size={11} strokeWidth={3} />}
                       </span>

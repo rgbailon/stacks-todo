@@ -183,7 +183,7 @@ function TaskRow({
         className={cx(
           "grid size-5 shrink-0 place-items-center rounded-full border-2 transition-colors",
           task.isDone
-            ? "border-moss bg-moss text-white"
+            ? "border-moss bg-moss text-paper"
             : task.isDoing
               ? "border-ember hover:border-moss"
               : "border-ink/25 hover:border-moss",
@@ -258,7 +258,7 @@ function TaskRow({
         <IconButton
           label="Delete task"
           onClick={() => void onDelete(task)}
-          className="hover:bg-[#A93B2A]/10 hover:text-[#A93B2A]"
+          className="hover:bg-danger-ink/10 hover:text-danger-ink"
         >
           <Trash2 size={13} />
         </IconButton>
