@@ -727,3 +727,82 @@ pub fn seed(state: tauri::State<DbState>) -> Result<serde_json::Value, String> {
 
 
 
+
+
+// ---------- opencode server management ----------
+
+fn find_opencode_binary() -> Option<String> {
+    let probe = std::process::Command::new("opencode").arg("--version").output();
+    if probe.map(|o| o.status.success()).unwrap_or(false) {
+        return Some("opencode".to_string());
+    }
+    let mut candidates: Vec<String> = vec![];
+    if let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) {
+        let home = home.to_string_lossy().to_string();
+        candidates.push(format!("{}/AppData/Roaming/npm/opencode.cmd", home));
+        candidates.push(format!("{}/AppData/Roaming/npm/opencode", home));
+        candidates.push(format!("{}/.npm-global/bin/opencode", home));
+        candidates.push(format!("{}/.local/bin/opencode", home));
+        candidates.push(format!("{}/.opencode/bin/opencode", home));
+        candidates.push(format!("{}/AppData/Roaming/npm/node_modules/@opencode/cli/node_modules/@opencode/cli-windows-x64/bin/opencode.exe", home));
+    }
+    candidates.push("C:/Program Files/opencode/opencode.exe".to_string());
+    for c in candidates {
+        if std::path::Path::new(&c).exists() {
+            return Some(c);
+        }
+    }
+    None
+}
+
+#[tauri::command]
+pub fn start_opencode_server(
+    state: tauri::State<crate::ServerState>,
+    port: u16,
+    password: String,
+) -> Result<String, String> {
+    let mut guard = state.0.lock().map_err(|e| e.to_string())?;
+    if let Some(child) = guard.as_mut() {
+        match child.try_wait() {
+            Ok(None) => return Ok(format!("already running on port {}", port)),
+            _ => { *guard = None; }
+        }
+    }
+    let bin = find_opencode_binary().ok_or_else(|| {
+        "opencode binary not found. Install opencode and ensure it is on PATH.".to_string()
+    })?;
+    let mut cmd = std::process::Command::new(&bin);
+    cmd.arg("serve")
+        .arg("--port").arg(port.to_string())
+        .arg("--cors").arg("tauri://localhost")
+        .arg("--cors").arg("http://localhost:1420")
+        .env("OPENCODE_PASSWORD", &password)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    let child = cmd.spawn().map_err(|e| format!("failed to start opencode: {}", e))?;
+    *guard = Some(child);
+    Ok(format!("started opencode on port {}", port))
+}
+
+#[tauri::command]
+pub fn stop_opencode_server(state: tauri::State<crate::ServerState>) -> Result<(), String> {
+    let mut guard = state.0.lock().map_err(|e| e.to_string())?;
+    if let Some(mut child) = guard.take() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn opencode_server_status(state: tauri::State<crate::ServerState>) -> bool {
+    let mut guard = state.0.lock().unwrap();
+    if let Some(child) = guard.as_mut() {
+        match child.try_wait() {
+            Ok(None) => true,
+            _ => { *guard = None; false }
+        }
+    } else {
+        false
+    }
+}

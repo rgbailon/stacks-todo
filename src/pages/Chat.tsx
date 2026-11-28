@@ -8,8 +8,10 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { PromptLibrary } from "@/components/prompt-library";
 import { Button, Chip, EmptyState, Spinner, Textarea } from "@/components/ui";
 import { runAgent, type AgentToolEvent } from "@/lib/ai/agent";
+import { invoke } from "@tauri-apps/api/core";
 import { providersFromEnv, readAiEnv, type AiEnv, type ChatProvider, type ChatTurn, type OpenCodeModel } from "@/lib/ai/providers";
 import { promptStore, SKILLS } from "@/lib/prompts";
+import { cx } from "@/lib/utils";
 
 type Entry =
   | { kind: "user"; text: string }
@@ -62,6 +64,55 @@ export default function ChatPage() {
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [draftUrl, setDraftUrl] = useState(connUrl);
   const [draftPw, setDraftPw] = useState(connPw);
+  const [serverRunning, setServerRunning] = useState(false);
+  const [serverBusy, setServerBusy] = useState(false);
+  const [autoStart, setAutoStart] = useState<boolean>(() => {
+    try { return localStorage.getItem("stacks.opencode.autostart") === "1"; } catch { return false; }
+  });
+
+  const parsePort = (url: string): number => {
+    try { const u = new URL(url); return Number(u.port) || 4096; } catch { return 4096; }
+  };
+
+  const refreshStatus = async () => {
+    try {
+      const running = await invoke<boolean>("opencode_server_status");
+      setServerRunning(running);
+    } catch { /* not in tauri */ }
+  };
+
+  const startServer = async (url: string, pw: string) => {
+    setServerBusy(true);
+    try {
+      await invoke<string>("start_opencode_server", { port: parsePort(url), password: pw });
+      setServerRunning(true);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setServerBusy(false);
+    }
+  };
+
+  const stopServer = async () => {
+    setServerBusy(true);
+    try {
+      await invoke("stop_opencode_server");
+      setServerRunning(false);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setServerBusy(false);
+    }
+  };
+
+  useEffect(() => { void refreshStatus(); }, []);
+
+  useEffect(() => {
+    if (autoStart && connPw && !serverRunning) {
+      void startServer(connUrl, connPw);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart]);
 
   const [entries, setEntries] = useState<Entry[]>([]);
   const [input, setInput] = useState("");
@@ -312,6 +363,32 @@ export default function ChatPage() {
                 placeholder="password"
                 className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2 font-mono text-xs text-ink outline-none focus:border-ink/40"
               />
+            </label>
+          </div>
+          <div className="mt-3 flex items-center gap-2">
+            <span className={cx("text-[11px] font-semibold", serverRunning ? "text-moss" : "text-ink-soft/70")}>
+              {serverRunning ? "● server running" : "○ server stopped"}
+            </span>
+            {serverRunning ? (
+              <Button variant="ghost" size="sm" onClick={() => void stopServer()} disabled={serverBusy}>
+                Stop server
+              </Button>
+            ) : (
+              <Button variant="soft" size="sm" onClick={() => void startServer(draftUrl, draftPw)} disabled={serverBusy || !draftPw.trim()}>
+                {serverBusy ? <Spinner /> : null} Start server
+              </Button>
+            )}
+            <label className="ml-2 flex items-center gap-1.5 text-[11px] text-ink-soft">
+              <input
+                type="checkbox"
+                checked={autoStart}
+                onChange={(e) => {
+                  const v = e.target.checked;
+                  setAutoStart(v);
+                  try { localStorage.setItem("stacks.opencode.autostart", v ? "1" : "0"); } catch { /* ignore */ }
+                }}
+              />
+              Auto-start on launch
             </label>
           </div>
           <div className="mt-3 flex items-center gap-2">

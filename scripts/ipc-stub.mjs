@@ -20,6 +20,9 @@ const EXPECTED_KEYS = {
   send_idea_to_project: ["ideaId", "projectId"],
   focus: [],
   seed: [],
+  start_opencode_server: ["port", "password"],
+  stop_opencode_server: [],
+  opencode_server_status: [],
 };
 
 const NOW = "2026-01-01T00:00:00.000Z";
@@ -96,6 +99,12 @@ export async function invoke(cmd, args = {}) {
       return { doing: [], onDeck: [] };
     case "seed":
       return { seeded: true };
+    case "start_opencode_server":
+      return `started opencode on port ${args.port}`;
+    case "stop_opencode_server":
+      return null;
+    case "opencode_server_status":
+      return false;
     default:
       return { id: "x", ok: true, seeded: false };
   }

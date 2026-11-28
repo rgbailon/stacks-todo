@@ -5,6 +5,8 @@ use rusqlite::Connection;
 use std::sync::Mutex;
 use tauri::Manager;
 
+pub struct ServerState(pub Mutex<Option<std::process::Child>>);
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -18,6 +20,7 @@ pub fn run() {
             conn.execute_batch("PRAGMA foreign_keys = ON;").map_err(|e| e.to_string())?;
             commands::init_schema(&conn);
             app.manage(DbState(Mutex::new(conn)));
+            app.manage(ServerState(Mutex::new(None)));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -38,6 +41,9 @@ pub fn run() {
             commands::send_idea_to_project,
             commands::focus,
             commands::seed,
+            commands::start_opencode_server,
+            commands::stop_opencode_server,
+            commands::opencode_server_status,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
