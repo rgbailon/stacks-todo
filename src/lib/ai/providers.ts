@@ -433,8 +433,9 @@ function openCodeFailure(error?: OpenCodeFailure): string {
   const message = error.message?.trim() || error.type || "Unknown error";
   const sentence = message.endsWith(".") ? message : `${message}.`;
   const status = error.status ? ` (${error.status})` : "";
+  const mins = Math.max(1, Math.ceil((error.retryAfterMs ?? 0) / 60_000));
   const retry = error.retryAfterMs
-    ? ` Retry in about ${Math.max(1, Math.ceil(error.retryAfterMs / 60_000))} min.`
+    ? ` Retry in about ${mins >= 60 ? `${Math.round(mins / 60)} h` : `${mins} min`}.`
     : "";
   // The model list spans every provider OpenCode knows about; picking a model
   // whose provider was never signed in fails at call time. Say what to do.
@@ -445,13 +446,19 @@ function openCodeFailure(error?: OpenCodeFailure): string {
     /\bauth\b|unauthor|forbidden|api.?key|credential|x-api-key|login/.test(haystack)
       ? " That provider needs sign-in — run `opencode auth login` in your terminal, then retry."
       : "";
+  const freeLimitHint =
+    error.type === "provider.free-limit" || /free usage limit|free-tier|free tier/.test(haystack)
+      ? " OpenCode's free quota is used up — connect a provider with `opencode auth login` or subscribe to OpenCode Go, or switch the Chat provider chip to Anthropic if you have an API key."
+      : "";
   const modelHint =
-    error.type === "provider.free-limit" || error.status === 429
-      ? " Set OPENCODE_MODEL to a model your OpenCode install can use."
-      : error.status === 404 || /model not found|unknown model|no such model/.test(haystack)
-        ? " Pick another model in the picker or set OPENCODE_MODEL."
-        : "";
-  return `OpenCode error${status}: ${sentence}${retry}${authHint || modelHint}`;
+    freeLimitHint
+      ? ""
+      : error.status === 429
+        ? " Wait for the limit to reset, or switch to a model from a provider you've connected."
+        : error.status === 404 || /model not found|unknown model|no such model/.test(haystack)
+          ? " Pick another model in the picker or set OPENCODE_MODEL."
+          : "";
+  return `OpenCode error${status}: ${sentence}${retry}${authHint || freeLimitHint || modelHint}`;
 }
 
 function parseReply(text: string): ProviderReply {

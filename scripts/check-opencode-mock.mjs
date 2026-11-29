@@ -81,7 +81,9 @@ function startMockServer(state) {
       }
       if (req.method === "POST" && /\/prompt$/.test(url)) {
         state.promptBody = body;
-        state.failAuth = typeof body?.text === "string" && body.text.includes("__FAIL_AUTH__");
+        const text = typeof body?.text === "string" ? body.text : "";
+        state.failAuth = text.includes("__FAIL_AUTH__");
+        state.failFree = text.includes("__FAIL_FREE__");
         return json(200, { data: { id: "msg_1" } });
       }
       if (req.method === "POST" && /\/wait$/.test(url)) return noContent();
@@ -89,6 +91,22 @@ function startMockServer(state) {
         if (state.failAuth) {
           return json(200, {
             data: [{ type: "idle", outcome: "failed", error: { status: 401, message: "Unauthorized" } }],
+          });
+        }
+        if (state.failFree) {
+          return json(200, {
+            data: [
+              {
+                type: "idle",
+                outcome: "failed",
+                error: {
+                  type: "provider.free-limit",
+                  status: 429,
+                  retryAfterMs: 1297 * 60_000,
+                  message: "Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.",
+                },
+              },
+            ],
           });
         }
         return json(200, {
@@ -209,6 +227,22 @@ async function main() {
     } catch (e) {
       assert(/opencode auth login/.test(e.message), `hint tells the user to sign in (got: ${e.message})`);
       assert(/\(401\)/.test(e.message), "status preserved in the message");
+    }
+
+    console.log("\nFree-limit failures explain the quota and the options:");
+    try {
+      await provider.complete({
+        system: "s",
+        turns: [{ role: "user", content: "__FAIL_FREE__" }],
+        tools: [],
+      });
+      assert(false, "free-limit failure should reject");
+    } catch (e) {
+      assert(/free quota is used up/.test(e.message), `quota explained (got: ${e.message})`);
+      assert(/opencode auth login/.test(e.message), "offers connecting a provider");
+      assert(/provider chip to Anthropic/.test(e.message), "offers the app's Anthropic provider");
+      assert(/Retry in about 22 h/.test(e.message), "reset time humanized to hours");
+      assert(!/OPENCODE_MODEL/.test(e.message), "no misleading model advice for a quota error");
     }
 
     await sleep(80); // DELETE is fire-and-forget cleanup
