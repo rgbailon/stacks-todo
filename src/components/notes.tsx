@@ -88,7 +88,7 @@ export function NotesPanel({
   );
 }
 
-function NoteEditor({
+export function NoteEditor({
   note,
   onClose,
   onCreate,

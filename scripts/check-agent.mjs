@@ -224,6 +224,7 @@ async function main() {
       fixtureShown.includes("Click the project card in the Library"),
       "get_project returns step explanations",
     );
+    assert(fixtureShown.includes("noteId"), "get_project exposes the linked-note id");
     // create_task without an explanation must be rejected with a clear error.
     try {
       await toolByName

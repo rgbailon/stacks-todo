@@ -214,6 +214,7 @@ export function createAppTools(): AppTool[] {
             position: t.position,
             steps: t.steps,
             explanation: t.explanation,
+            noteId: t.noteId,
           })),
           notes: detail.notes.map((n) => ({
             id: n.id,
@@ -286,6 +287,10 @@ export function createAppTools(): AppTool[] {
               type: "string",
               description: "Replace the task's how-to explanation (complete guide for doing the task)",
             },
+            noteId: {
+              type: "string",
+              description: "Link a note from get_project's notes to this task (empty string clears the link)",
+            },
             steps: {
               type: "array",
               description: "Replace the task's step checklist.",
@@ -318,6 +323,7 @@ export function createAppTools(): AppTool[] {
         }
         if (input.makeNext != null) patch.makeNext = input.makeNext === true;
         if (input.explanation != null) patch.explanation = str(input.explanation);
+        if (input.noteId != null) patch.noteId = str(input.noteId);
         if (Array.isArray(input.steps)) {
           patch.steps = stepsInput(input.steps);
         }

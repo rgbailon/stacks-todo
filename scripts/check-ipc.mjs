@@ -74,6 +74,9 @@ async function main() {
     if (task.steps?.[0]?.explanation !== "Do the thing first.") {
       throw new Error(`tasks.create dropped the step explanation: ${JSON.stringify(task.steps)}`);
     }
+    if (task.noteId !== null) {
+      throw new Error(`new tasks must have no linked note: ${JSON.stringify(task.noteId)}`);
+    }
     const note = await api.notes.create(project.id, { title: "n", content: "c" });
     const idea = await api.ideas.capture("hello");
     const idea2 = await api.ideas.capture("second");
@@ -88,6 +91,16 @@ async function main() {
       const updated = await api.tasks.update(task.id, { explanation: "Updated how-to text." });
       if (updated.explanation !== "Updated how-to text.") {
         throw new Error(`explanation not persisted: ${JSON.stringify(updated.explanation)}`);
+      }
+    });
+    await check("tasks.update noteId", async () => {
+      const linked = await api.tasks.update(task.id, { noteId: "n_linked" });
+      if (linked.noteId !== "n_linked") {
+        throw new Error(`noteId not persisted: ${JSON.stringify(linked.noteId)}`);
+      }
+      const cleared = await api.tasks.update(task.id, { noteId: "" });
+      if (cleared.noteId !== null) {
+        throw new Error(`noteId not cleared by "": ${JSON.stringify(cleared.noteId)}`);
       }
     });
     await check("notes.create", () => api.notes.create(project.id, { title: "n2", content: "c3" }));
