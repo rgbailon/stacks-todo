@@ -138,14 +138,18 @@ export default function ChatPage() {
       .listModels()
       .then((list) => {
         if (cancelled) return;
-        setModels(list.filter((m) => m.enabled));
-        // Default to the env model or the first enabled model.
+        const enabled = list.filter((m) => m.enabled);
+        setModels(enabled);
+        // Default to the env model or the first ENABLED model — and never keep
+        // a stale/disabled selection: the <select> only renders enabled models,
+        // so a disabled id in state would display one model while sending
+        // another (and the server may reject it).
         setSelectedModel((prev) => {
-          if (prev && list.some((m) => m.id === prev)) return prev;
-          const fallback = env.opencodeModel && list.some((m) => m.id === env.opencodeModel)
-            ? env.opencodeModel
-            : list.find((m) => m.enabled)?.id ?? "";
-          return fallback;
+          if (prev && enabled.some((m) => m.id === prev)) return prev;
+          if (env.opencodeModel && enabled.some((m) => m.id === env.opencodeModel)) {
+            return env.opencodeModel;
+          }
+          return enabled[0]?.id ?? "";
         });
       })
       .catch(() => {

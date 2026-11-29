@@ -58,24 +58,32 @@ async function main() {
     const { api } = await import(pathToFileURL(bundlePath).href);
     const { invoke } = await import(pathToFileURL(stubPath).href);
 
+    // The stub is a stateful backend now, so the happy paths run against
+    // real rows (the key-casing contract is what this script guards).
     console.log("Every api method must resolve against Tauri's camelCase keys:");
+    const project = await api.projects.create({ title: "fixture" });
+    const task = await api.tasks.create(project.id, "do it");
+    const note = await api.notes.create(project.id, { title: "n", content: "c" });
+    const idea = await api.ideas.capture("hello");
+    const idea2 = await api.ideas.capture("second");
+
     await check("projects.list", () => api.projects.list());
-    await check("projects.get", () => api.projects.get("p1"));
+    await check("projects.get", () => api.projects.get(project.id));
     await check("projects.create", () => api.projects.create({ title: "t" }));
-    await check("projects.update", () => api.projects.update("p1", { title: "t2" }));
-    await check("projects.remove", () => api.projects.remove("p1"));
-    await check("tasks.create", () => api.tasks.create("p1", "do it"));
-    await check("tasks.update", () => api.tasks.update("t1", { makeNext: true }));
-    await check("tasks.remove", () => api.tasks.remove("t1"));
-    await check("notes.create", () => api.notes.create("p1", { title: "n", content: "c" }));
-    await check("notes.update", () => api.notes.update("n1", { content: "c2" }));
-    await check("notes.remove", () => api.notes.remove("n1"));
+    await check("projects.update", () => api.projects.update(project.id, { title: "t2" }));
+    await check("tasks.create", () => api.tasks.create(project.id, "another"));
+    await check("tasks.update", () => api.tasks.update(task.id, { makeNext: true }));
+    await check("notes.create", () => api.notes.create(project.id, { title: "n2", content: "c3" }));
+    await check("notes.update", () => api.notes.update(note.id, { content: "c2" }));
     await check("ideas.list", () => api.ideas.list());
-    await check("ideas.capture", () => api.ideas.capture("hello"));
-    await check("ideas.remove", () => api.ideas.remove("i1"));
-    await check("ideas.sendToProject", () => api.ideas.sendToProject("i1", "p1"));
+    await check("ideas.capture", () => api.ideas.capture("hello again"));
+    await check("ideas.sendToProject", () => api.ideas.sendToProject(idea.id, project.id));
     await check("focus.get", () => api.focus.get());
     await check("system.seed", () => api.system.seed());
+    await check("tasks.remove", () => api.tasks.remove(task.id));
+    await check("notes.remove", () => api.notes.remove(note.id));
+    await check("ideas.remove", () => api.ideas.remove(idea2.id));
+    await check("projects.remove", () => api.projects.remove(project.id));
 
     console.log("\nOld snake_case payloads must still be rejected (harness sanity):");
     for (const [name, cmd, args] of mustBeRejected) {
