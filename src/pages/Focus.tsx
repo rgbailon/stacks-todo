@@ -149,7 +149,7 @@ function FocusRow({
         <Button variant="soft" size="sm" onClick={() => void onAct(task, { status: "done" })}>
           <Check size={13} /> <span className="hidden sm:inline">Done</span>
         </Button>
-        <Link to={href} title="Open project" className={buttonStyles("ghost", "sm", "px-2")}>
+        <Link to={href} title="Open project" className={buttonStyles("ghost", "sm", "px-2 hidden sm:inline-flex")}>
           <ArrowUpRight size={14} />
         </Link>
       </div>

@@ -218,7 +218,7 @@ export default function ChatPage() {
       <div className="animate-fade-up">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="font-display text-2xl font-semibold leading-tight text-ink sm:text-3xl">Chat</h1>
+            <h1 className="font-display text-3xl font-semibold text-ink sm:text-4xl">Chat</h1>
             <p className="mt-1.5 text-sm text-ink-soft">
               An AI that can build your library — projects, tasks, and thinking out loud.
             </p>
@@ -265,12 +265,12 @@ export default function ChatPage() {
     <div className="animate-fade-up">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-semibold leading-tight text-ink sm:text-3xl">Chat</h1>
+          <h1 className="font-display text-3xl font-semibold text-ink sm:text-4xl">Chat</h1>
           <p className="mt-1.5 text-sm text-ink-soft">
             Ask for projects, tasks, and notes — you&apos;ll see every tool call as it runs.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           {providers.length > 1 &&
             providers.map((p) => (
               <Chip
@@ -292,7 +292,7 @@ export default function ChatPage() {
               value={selectedModel}
               onChange={(e) => setSelectedModel(e.target.value)}
               disabled={busy || modelsLoading}
-              className="rounded-full border border-line bg-card px-3 py-1 text-xs text-ink outline-none transition hover:border-ink/30 focus:border-ink/40 disabled:opacity-60"
+              className="max-w-44 rounded-full border border-line bg-card px-3 py-1 text-[16px] leading-tight text-ink outline-none transition hover:border-ink/30 focus:border-ink/40 disabled:opacity-60 sm:text-xs"
               title="Model used for this chat"
             >
               {models.map((m) => (
@@ -357,7 +357,7 @@ export default function ChatPage() {
                 value={draftUrl}
                 onChange={(e) => setDraftUrl(e.target.value)}
                 placeholder="http://127.0.0.1:4097"
-                className="mt-1 w-full rounded-xl border border-line bg-card px-3 py-2 font-mono text-xs text-ink outline-none focus:border-ink/40"
+                className="mt-1 w-full min-w-0 rounded-xl border border-line bg-card px-3 py-2 font-mono text-[16px] text-ink outline-none focus:border-ink/40 sm:text-xs"
               />
             </label>
             <label className="block text-xs text-ink-soft">
@@ -367,11 +367,11 @@ export default function ChatPage() {
                 value={draftPw}
                 onChange={(e) => setDraftPw(e.target.value)}
                 placeholder="password"
-                className="mt-1 w-full rounded-xl border border-line bg-card px-3 py-2 font-mono text-xs text-ink outline-none focus:border-ink/40"
+                className="mt-1 w-full min-w-0 rounded-xl border border-line bg-card px-3 py-2 font-mono text-[16px] text-ink outline-none focus:border-ink/40 sm:text-xs"
               />
             </label>
           </div>
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className={cx("text-[11px] font-semibold", serverRunning ? "text-moss" : "text-ink-soft/70")}>
               {serverRunning ? "● server running" : "○ server stopped"}
             </span>
@@ -397,7 +397,7 @@ export default function ChatPage() {
               Auto-start on launch
             </label>
           </div>
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button
               variant="accent"
               size="sm"
@@ -523,7 +523,7 @@ function SetupCard({ title, lines, note }: { title: string; lines: string[]; not
         {lines.map((line) => (
           <code
             key={line}
-            className={`block rounded px-2 py-1 font-mono text-[11px] ${
+            className={`block break-all rounded px-2 py-1 font-mono text-[11px] ${
               line.startsWith("#") ? "text-ink-soft/70" : "bg-paper2 text-ink"
             }`}
           >
@@ -560,7 +560,7 @@ function ChatEntry({ entry }: { entry: Entry }) {
       <div className="flex items-center gap-2.5 rounded-xl border border-line bg-card/70 px-3 py-2 text-xs">
         <Wrench size={13} className={entry.ok ? "shrink-0 text-moss" : "shrink-0 text-danger-ink"} />
         <span className="shrink-0 font-semibold uppercase tracking-wide text-ink">{toolLabel(entry.name)}</span>
-        <span className={`truncate ${entry.ok ? "text-ink-soft" : "text-danger-ink"}`}>{entry.summary}</span>
+        <span className={`min-w-0 truncate ${entry.ok ? "text-ink-soft" : "text-danger-ink"}`}>{entry.summary}</span>
       </div>
     );
   }

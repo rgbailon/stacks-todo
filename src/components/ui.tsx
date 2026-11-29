@@ -56,7 +56,7 @@ export function IconButton({
       aria-label={label}
       {...props}
       className={cx(
-        "grid size-7 shrink-0 place-items-center rounded-md text-ink-soft transition-colors hover:bg-ink/[0.06] hover:text-ink",
+        "grid size-8 shrink-0 place-items-center rounded-md text-ink-soft transition-colors hover:bg-ink/[0.06] hover:text-ink",
         className,
       )}
     />
@@ -106,12 +106,12 @@ export function Modal({
         )}
       >
         <div className="flex items-center justify-between px-5 pb-3 pt-4">
-          <h2 className="font-display text-lg font-semibold text-ink">{title}</h2>
+          <h2 className="min-w-0 truncate font-display text-lg font-semibold text-ink">{title}</h2>
           <IconButton label="Close" onClick={onClose}><X size={16} /></IconButton>
         </div>
         <div className="overflow-y-auto px-5 pb-5">{children}</div>
         {footer && (
-          <div className="flex items-center justify-end gap-2 border-t border-line bg-card px-5 py-3.5">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-card px-5 py-3.5">
             {footer}
           </div>
         )}
@@ -152,7 +152,7 @@ export function ConfirmDialog({
 
 // ------------------------------------------------------------------- fields
 const FIELD =
-  "w-full rounded-lg border border-line bg-card/70 px-3 py-2 text-sm text-ink placeholder:text-ink-soft/50 transition focus:border-ember/60 focus:outline-none focus:ring-2 focus:ring-ember/20";
+  "w-full min-w-0 rounded-lg border border-line bg-card/70 px-3 py-2 text-base text-ink placeholder:text-ink-soft/50 transition focus:border-ember/60 focus:outline-none focus:ring-2 focus:ring-ember/20 sm:text-sm";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input {...props} className={cx(FIELD, className)} />;

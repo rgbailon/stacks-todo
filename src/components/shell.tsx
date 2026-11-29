@@ -46,7 +46,7 @@ function ThemeToggle({ compact = false }: { compact?: boolean }) {
       aria-label={`Theme: ${name}. Click to switch.`}
       className={cx(
         "flex items-center gap-2 rounded-lg font-medium text-ink-soft transition-colors hover:bg-ink/5 hover:text-ink",
-        compact ? "px-2 py-1.5" : "w-full px-3 py-2 text-sm",
+        compact ? "px-2.5 py-2" : "w-full px-3 py-2 text-sm",
       )}
     >
       <Icon size={compact ? 14 : 15} />
@@ -126,8 +126,10 @@ export function Shell({ children }: { children: ReactNode }) {
                 <Link
                   key={href}
                   to={href}
+                  title={label}
+                  aria-label={label}
                   className={cx(
-                    "relative flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
+                    "relative flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors",
                     active ? "bg-ink text-paper" : "text-ink-soft hover:bg-ink/5",
                   )}
                 >

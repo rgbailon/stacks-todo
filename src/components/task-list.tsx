@@ -204,7 +204,7 @@ function TaskRow({
         aria-label={task.isDone ? "Reopen task" : "Mark done"}
         onClick={() => void run({ status: task.isDone ? "todo" : "done" })}
         className={cx(
-          "grid size-5 shrink-0 place-items-center rounded-full border-2 transition-colors",
+          "grid size-6 shrink-0 place-items-center rounded-full border-2 transition-colors",
           task.isDone
             ? "border-moss bg-moss text-paper"
             : task.isDoing
@@ -227,7 +227,7 @@ function TaskRow({
               if (e.key === "Enter") void saveEdit();
               if (e.key === "Escape") setEditing(false);
             }}
-            className="h-8 py-1 text-sm"
+            className="h-9 py-1 sm:h-8"
             maxLength={300}
           />
         ) : (
@@ -314,7 +314,7 @@ function TaskRow({
                 type="button"
                 onClick={() => void toggleStep(idx)}
                 className={cx(
-                  "grid size-4 shrink-0 place-items-center rounded border transition-colors",
+                  "grid size-5 shrink-0 place-items-center rounded border transition-colors",
                   step.done ? "border-moss bg-moss text-white" : "border-ink/25 hover:border-moss",
                 )}
               >
@@ -326,7 +326,7 @@ function TaskRow({
               <button
                 type="button"
                 onClick={() => void removeStep(idx)}
-                className="shrink-0 text-ink-soft/0 transition-colors group-hover/step:text-ink-soft/60 hover:!text-[#A93B2A]"
+                className="grid size-7 shrink-0 place-items-center rounded-md text-ink-soft/60 transition-colors hover:bg-danger-ink/10 hover:!text-[#A93B2A] sm:text-ink-soft/0 sm:group-hover/step:text-ink-soft/60"
                 aria-label="Remove step"
               >
                 <Trash2 size={11} />
@@ -342,7 +342,7 @@ function TaskRow({
           onChange={(e) => setNewStep(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void addStep(); } }}
           placeholder="Add a step…"
-          className="h-7 flex-1 py-1 text-xs"
+          className="h-9 flex-1 py-1 sm:h-7 sm:text-xs"
           maxLength={300}
         />
         <Button variant="ghost" size="sm" onClick={() => void addStep()} disabled={!newStep.trim() || busy}>

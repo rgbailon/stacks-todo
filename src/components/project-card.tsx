@@ -58,7 +58,7 @@ export function ProjectCard({
             title="Edit project"
             aria-label="Edit project"
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit(project); }}
-            className="absolute right-2 top-2 grid size-7 place-items-center rounded-md bg-black/25 text-white opacity-100 transition hover:bg-black/45 sm:opacity-0 sm:group-hover:opacity-100"
+            className="absolute right-2 top-2 grid size-8 place-items-center rounded-md bg-black/25 text-white opacity-100 transition hover:bg-black/45 sm:opacity-0 sm:group-hover:opacity-100"
           >
             <Pencil size={13} />
           </button>

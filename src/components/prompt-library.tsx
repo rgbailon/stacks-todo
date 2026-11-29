@@ -205,7 +205,7 @@ export function PromptLibrary({
             <select
               value={skillId}
               onChange={(e) => applySkill(e.target.value)}
-              className="w-full rounded-xl border border-line bg-white px-3 py-2 text-sm text-ink outline-none focus:border-ink/40"
+              className="w-full min-w-0 cursor-pointer rounded-xl border border-line bg-card px-3 py-2 text-base text-ink outline-none focus:border-ink/40 sm:text-sm"
             >
               <option value="">— none —</option>
               {SKILLS.map((s) => (

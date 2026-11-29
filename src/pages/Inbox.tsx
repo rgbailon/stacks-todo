@@ -119,7 +119,7 @@ export default function InboxPage() {
             const idea = new Idea(raw);
             return (
               <div key={idea.id} className="animate-fade-up rounded-xl border border-line bg-card p-4">
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">{idea.text}</p>
+                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">{idea.text}</p>
                 <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line/70 pt-3">
                   <span className="mr-auto text-[11px] text-ink-soft/70">{timeAgo(raw.createdAt)}</span>
                   <Button variant="soft" size="sm" onClick={() => setPromote(idea)}>
