@@ -14,7 +14,8 @@
     "check:opencode": "node scripts/check-opencode.mjs",
     "check:agent-live": "node scripts/check-agent-live.mjs",
     "check:prompts": "node scripts/check-prompts.mjs",
-    "check:ai-settings": "node scripts/check-ai-settings.mjs"
+    "check:ai-settings": "node scripts/check-ai-settings.mjs",
+    "check:theme": "node scripts/check-theme.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.5",
