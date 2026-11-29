@@ -141,7 +141,7 @@ export function ProjectModal({
               maxLength={2000}
             />
           </Field>
-          <div className={cx("grid gap-3", initial && "grid-cols-2")}>
+          <div className={cx("grid gap-3", initial && "grid-cols-1 sm:grid-cols-2")}>
             <Field label="Category">
               <Select value={category} onChange={(e) => pickCategory(e.target.value as CategoryId)}>
                 {CATEGORIES.map((c) => (
@@ -169,7 +169,7 @@ export function ProjectModal({
                   aria-label={`${p.name} cover`}
                   onClick={() => setPalette(p.id)}
                   className={cx(
-                    "size-7 rounded-full ring-offset-2 ring-offset-paper transition-transform",
+                    "size-8 rounded-full ring-offset-2 ring-offset-paper transition-transform",
                     palette === p.id ? "scale-110 ring-2 ring-ink" : "hover:scale-110",
                   )}
                   style={{ background: `linear-gradient(160deg, ${p.base}, ${p.deep})` }}
@@ -178,14 +178,14 @@ export function ProjectModal({
             </div>
           </Field>
           <Field label="Icon">
-            <div className="grid grid-cols-9 gap-1">
+            <div className="grid grid-cols-6 gap-1 sm:grid-cols-9">
               {PROJECT_ICONS.map((emoji) => (
                 <button
                   key={emoji}
                   type="button"
                   onClick={() => setIcon(emoji)}
                   className={cx(
-                    "grid place-items-center rounded-md p-1.5 text-base leading-none transition",
+                    "grid place-items-center rounded-md p-2 text-base leading-none transition",
                     icon === emoji ? "bg-ink/10 ring-1 ring-ink/40" : "hover:bg-ink/5",
                   )}
                 >

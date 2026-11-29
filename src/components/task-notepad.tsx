@@ -201,6 +201,7 @@ export function TaskNotepad({
                     </Select>
                     <Button
                       size="sm"
+                      className="shrink-0"
                       disabled={!linkPick}
                       onClick={() => {
                         const id = linkPick;
