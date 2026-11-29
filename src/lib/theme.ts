@@ -42,6 +42,9 @@ function systemPrefersDark(): boolean {
 export class ThemeStore {
   private mode: ThemeMode = readStoredMode();
   private resolved: ResolvedTheme = this.resolve(this.mode);
+  // Cached snapshot: useSyncExternalStore compares with Object.is, so this
+  // must keep the SAME reference between changes or React re-renders forever.
+  private state: ThemeState = { mode: this.mode, resolved: this.resolved };
   private listeners = new Set<() => void>();
 
   constructor() {
@@ -62,7 +65,7 @@ export class ThemeStore {
     };
   };
 
-  getSnapshot = (): ThemeState => ({ mode: this.mode, resolved: this.resolved });
+  getSnapshot = (): ThemeState => this.state;
 
   /** Cycle: system → light → dark → system. */
   cycle = (): ThemeMode => {
@@ -74,6 +77,7 @@ export class ThemeStore {
   set(mode: ThemeMode): void {
     this.mode = mode;
     this.resolved = this.resolve(mode);
+    this.state = { mode: this.mode, resolved: this.resolved };
     try {
       localStorage.setItem(STORAGE_KEY, mode);
     } catch {
