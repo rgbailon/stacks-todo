@@ -9,7 +9,7 @@ import tseslint from "typescript-eslint";
  * package this project never had — `npm run lint` could not even start.)
  */
 export default tseslint.config(
-  { ignores: ["dist/**", "node_modules/**", "src-tauri/**", "target/**"] },
+  { ignores: ["dist/**", "node_modules/**", "src-tauri/**", "target/**", ".next/**", "out/**"] },
 
   // Plain JS / MJS files (configs, scripts)
   {
