@@ -7,7 +7,7 @@
  */
 "use client";
 
-import { Link2, StickyNote, Unlink } from "lucide-react";
+import { Check, ChevronDown, Link2, StickyNote, Unlink } from "lucide-react";
 import { useState } from "react";
 import { NoteEditor } from "@/components/notes";
 import { Button, Modal, SectionLabel, Select, Textarea } from "@/components/ui";
@@ -37,7 +37,9 @@ export function TaskNotepad({
     Object.fromEntries(task.steps.map((s) => [s.id, s.explanation])),
   );
   const [savingHow, setSavingHow] = useState(false);
-  const [savingSteps, setSavingSteps] = useState(false);
+  const [savingStepId, setSavingStepId] = useState<string | null>(null);
+  // Accordion: one step open at a time so the notepad stays short.
+  const [openStepId, setOpenStepId] = useState<string | null>(null);
   const [linkPick, setLinkPick] = useState("");
   const [editorFor, setEditorFor] = useState<NoteDTO | null>(null);
 
@@ -46,7 +48,6 @@ export function TaskNotepad({
   const linkable = notes.filter((n) => n.id !== task.noteId);
 
   const howDirty = how.trim() !== task.explanation;
-  const stepsDirty = task.steps.some((s) => (stepDrafts[s.id] ?? "").trim() !== s.explanation);
 
   const saveHow = async () => {
     if (savingHow || !howDirty) return;
@@ -58,15 +59,18 @@ export function TaskNotepad({
     }
   };
 
-  const saveSteps = async () => {
-    if (savingSteps || !stepsDirty) return;
-    setSavingSteps(true);
+  const saveStep = async (stepId: string) => {
+    const step = task.steps.find((s) => s.id === stepId);
+    if (!step || savingStepId) return;
+    const explanation = (stepDrafts[stepId] ?? "").trim();
+    if (explanation === step.explanation) return;
+    setSavingStepId(stepId);
     try {
       await onUpdateTask({
-        steps: task.steps.map((s) => ({ ...s, explanation: (stepDrafts[s.id] ?? "").trim() })),
+        steps: task.steps.map((s) => (s.id === stepId ? { ...s, explanation } : s)),
       });
     } finally {
-      setSavingSteps(false);
+      setSavingStepId(null);
     }
   };
 
@@ -110,45 +114,75 @@ export function TaskNotepad({
           {/* ------------------------------------------- step explanations */}
           {task.steps.length > 0 && (
             <section>
-              <SectionLabel>Step explanations</SectionLabel>
-              <div className="mt-1.5 space-y-3">
-                {task.steps.map((step, i) => (
-                  <div key={step.id} className="rounded-lg border border-line p-2.5">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={cx(
-                          "grid size-4 shrink-0 place-items-center rounded-full border text-[9px] font-bold",
-                          step.done ? "border-moss bg-moss text-white" : "border-ink/25 text-ink-soft",
-                        )}
-                      >
-                        {i + 1}
-                      </span>
-                      <span
-                        className={cx(
-                          "min-w-0 flex-1 truncate text-xs font-medium",
-                          step.done && "text-ink-soft line-through",
-                        )}
-                      >
-                        {step.title}
-                      </span>
-                    </div>
-                    <Textarea
-                      value={stepDrafts[step.id] ?? ""}
-                      onChange={(e) => setStepDrafts((m) => ({ ...m, [step.id]: e.target.value }))}
-                      placeholder="How to perform this step — the actions in order and what done looks like."
-                      className="mt-1.5 min-h-16 text-xs"
-                      maxLength={20000}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="mt-1.5 flex items-center justify-between gap-2">
-                <span className="text-[10px] text-ink-soft/70">
-                  {task.steps.filter((s) => (stepDrafts[s.id] ?? "").trim()).length}/{task.steps.length} explained
+              <SectionLabel className="flex items-center justify-between gap-2">
+                <span>Step explanations</span>
+                <span className="text-[10px] font-normal normal-case tracking-normal text-ink-soft/70">
+                  {task.steps.filter((s) => s.explanation.trim()).length}/{task.steps.length} explained
                 </span>
-                <Button size="sm" disabled={savingSteps || !stepsDirty} onClick={() => void saveSteps()}>
-                  {savingSteps ? "Saving…" : "Save steps"}
-                </Button>
+              </SectionLabel>
+              <div className="mt-1.5 divide-y divide-line overflow-hidden rounded-xl border border-line">
+                {task.steps.map((step, i) => {
+                  const open = openStepId === step.id;
+                  const draft = stepDrafts[step.id] ?? "";
+                  const dirty = draft.trim() !== step.explanation;
+                  return (
+                    <div key={step.id}>
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        onClick={() => setOpenStepId(open ? null : step.id)}
+                        className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-ink/[0.03]"
+                      >
+                        <span
+                          className={cx(
+                            "grid size-5 shrink-0 place-items-center rounded-full border text-[9px] font-bold",
+                            step.done ? "border-moss bg-moss text-white" : "border-ink/25 text-ink-soft",
+                          )}
+                        >
+                          {i + 1}
+                        </span>
+                        <span
+                          className={cx(
+                            "min-w-0 flex-1 truncate text-sm",
+                            step.done ? "text-ink-soft line-through" : "text-ink",
+                          )}
+                        >
+                          {step.title}
+                        </span>
+                        {step.explanation.trim() ? (
+                          <Check size={13} className="shrink-0 text-moss" aria-label="Explained" />
+                        ) : (
+                          <span className="shrink-0 text-[10px] font-medium text-ember-deep">add how-to</span>
+                        )}
+                        <ChevronDown
+                          size={15}
+                          className={cx("shrink-0 text-ink-soft transition-transform", open && "rotate-180")}
+                        />
+                      </button>
+                      {open && (
+                        <div className="border-t border-line bg-card/60 px-3 pb-3 pt-2.5">
+                          <Textarea
+                            value={draft}
+                            onChange={(e) => setStepDrafts((m) => ({ ...m, [step.id]: e.target.value }))}
+                            placeholder="How to perform this step — the actions in order and what done looks like."
+                            className="min-h-20 text-sm"
+                            maxLength={20000}
+                          />
+                          <div className="mt-1.5 flex items-center justify-between gap-2">
+                            <span className="text-[10px] text-ink-soft/70">{draft.length}/20000</span>
+                            <Button
+                              size="sm"
+                              disabled={savingStepId === step.id || !dirty}
+                              onClick={() => void saveStep(step.id)}
+                            >
+                              {savingStepId === step.id ? "Saving…" : "Save step"}
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </section>
           )}
