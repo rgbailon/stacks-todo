@@ -436,11 +436,22 @@ function openCodeFailure(error?: OpenCodeFailure): string {
   const retry = error.retryAfterMs
     ? ` Retry in about ${Math.max(1, Math.ceil(error.retryAfterMs / 60_000))} min.`
     : "";
+  // The model list spans every provider OpenCode knows about; picking a model
+  // whose provider was never signed in fails at call time. Say what to do.
+  const haystack = `${error.type ?? ""} ${message}`.toLowerCase();
+  const authHint =
+    error.status === 401 ||
+    error.status === 403 ||
+    /\bauth\b|unauthor|forbidden|api.?key|credential|x-api-key|login/.test(haystack)
+      ? " That provider needs sign-in — run `opencode auth login` in your terminal, then retry."
+      : "";
   const modelHint =
     error.type === "provider.free-limit" || error.status === 429
       ? " Set OPENCODE_MODEL to a model your OpenCode install can use."
-      : "";
-  return `OpenCode error${status}: ${sentence}${retry}${modelHint}`;
+      : error.status === 404 || /model not found|unknown model|no such model/.test(haystack)
+        ? " Pick another model in the picker or set OPENCODE_MODEL."
+        : "";
+  return `OpenCode error${status}: ${sentence}${retry}${authHint || modelHint}`;
 }
 
 function parseReply(text: string): ProviderReply {

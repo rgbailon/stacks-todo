@@ -81,10 +81,16 @@ function startMockServer(state) {
       }
       if (req.method === "POST" && /\/prompt$/.test(url)) {
         state.promptBody = body;
+        state.failAuth = typeof body?.text === "string" && body.text.includes("__FAIL_AUTH__");
         return json(200, { data: { id: "msg_1" } });
       }
       if (req.method === "POST" && /\/wait$/.test(url)) return noContent();
       if (req.method === "GET" && /\/message$/.test(url)) {
+        if (state.failAuth) {
+          return json(200, {
+            data: [{ type: "idle", outcome: "failed", error: { status: 401, message: "Unauthorized" } }],
+          });
+        }
         return json(200, {
           data: [
             {
@@ -191,6 +197,19 @@ async function main() {
         state.sessionBody?.model?.id === "claude-sonnet-4-5",
       "env OPENCODE_MODEL used when the request has none",
     );
+
+    console.log("\nAuth failures carry an actionable hint:");
+    try {
+      await provider.complete({
+        system: "s",
+        turns: [{ role: "user", content: "__FAIL_AUTH__" }],
+        tools: [],
+      });
+      assert(false, "auth failure should reject");
+    } catch (e) {
+      assert(/opencode auth login/.test(e.message), `hint tells the user to sign in (got: ${e.message})`);
+      assert(/\(401\)/.test(e.message), "status preserved in the message");
+    }
 
     await sleep(80); // DELETE is fire-and-forget cleanup
     assert(state.deleted === true, "session cleaned up after the turn");
