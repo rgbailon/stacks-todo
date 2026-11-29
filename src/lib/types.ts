@@ -68,6 +68,8 @@ export interface TaskDTO {
   steps: TaskStep[];
   /** Complete how-to: how to do this task from start to finish. */
   explanation: string;
+  /** Note linked from the Notes section (null = none). */
+  noteId: string | null;
 }
 
 export interface NoteDTO {
@@ -124,6 +126,8 @@ export interface TaskPatch {
   steps?: TaskStep[];
   /** Replace the task's how-to explanation ("" clears it). */
   explanation?: string;
+  /** Link a note from the Notes section ("" clears the link). */
+  noteId?: string;
 }
 
 export interface NoteInput {

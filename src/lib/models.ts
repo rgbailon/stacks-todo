@@ -22,6 +22,7 @@ export class Task {
   get title() { return this.data.title; }
   get steps() { return this.data.steps ?? []; }
   get explanation() { return this.data.explanation ?? ""; }
+  get noteId() { return this.data.noteId ?? null; }
   get isDone() { return this.data.status === "done"; }
   get isDoing() { return this.data.status === "doing"; }
   get isTodo() { return this.data.status === "todo"; }

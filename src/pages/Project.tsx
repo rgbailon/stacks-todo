@@ -5,6 +5,7 @@ import { Cover } from "@/components/cover";
 import { NotesPanel } from "@/components/notes";
 import { ProjectModal } from "@/components/project-modal";
 import { TaskList } from "@/components/task-list";
+import { TaskNotepad } from "@/components/task-notepad";
 import { Button, buttonStyles, ConfirmDialog, EmptyState, ProgressRing } from "@/components/ui";
 import { Workspace, type Task } from "@/lib/models";
 import { api } from "@/lib/services";
@@ -25,6 +26,7 @@ export default function ProjectPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [notepadTaskId, setNotepadTaskId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -132,6 +134,13 @@ export default function ProjectPage() {
   const { project } = ws;
   const { data } = project;
 
+  // The task whose notepad is open (null once it is deleted elsewhere).
+  const notepadTask = notepadTaskId
+    ? ([...ws.board.now, ...(ws.board.next ? [ws.board.next] : []), ...ws.board.later, ...ws.board.done].find(
+        (t) => t.id === notepadTaskId,
+      ) ?? null)
+    : null;
+
   return (
     <div className="animate-fade-up">
       <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-ink-soft transition-colors hover:text-ink">
@@ -193,13 +202,30 @@ export default function ProjectPage() {
             <span className="text-xs font-semibold text-ink-soft">{ws.board.progress}%</span>
           </div>
           <div className="mt-4">
-            <TaskList board={ws.board} onAdd={addTask} onUpdate={updateTask} onDelete={deleteTask} />
+            <TaskList
+              board={ws.board}
+              onAdd={addTask}
+              onUpdate={updateTask}
+              onDelete={deleteTask}
+              onSelectTask={(t) => setNotepadTaskId(t.id)}
+            />
           </div>
         </section>
 
         <NotesPanel notes={ws.notes} onCreate={createNote} onUpdate={updateNote} onDelete={deleteNote} />
       </div>
 
+      {notepadTask && (
+        <TaskNotepad
+          key={notepadTask.id}
+          task={notepadTask}
+          notes={ws.notes.map((n) => n.data)}
+          onClose={() => setNotepadTaskId(null)}
+          onUpdateTask={(patch) => updateTask(notepadTask, patch)}
+          onUpdateNote={updateNote}
+          onDeleteNote={deleteNote}
+        />
+      )}
       <ProjectModal
         open={editOpen}
         initial={dto.project}

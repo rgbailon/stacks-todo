@@ -115,6 +115,7 @@ function taskDto(t) {
     completedAt: t.completedAt,
     steps: t.steps ?? [],
     explanation: t.explanation ?? "",
+    noteId: t.noteId ?? null,
   };
 }
 
@@ -233,6 +234,7 @@ export async function invoke(cmd, args = {}) {
         completedAt: null,
         steps: Array.isArray(args.steps) ? args.steps : [],
         explanation: typeof args.explanation === "string" ? args.explanation : "",
+        noteId: null,
       };
       db.tasks.push(task);
       touchProject(project.id);
@@ -251,6 +253,7 @@ export async function invoke(cmd, args = {}) {
       }
       if (Array.isArray(patch.steps)) t.steps = patch.steps;
       if (patch.explanation != null) t.explanation = patch.explanation;
+      if (patch.noteId != null) t.noteId = patch.noteId === "" ? null : patch.noteId;
       if (patch.makeNext === true) {
         const siblings = db.tasks.filter(
           (x) => x.projectId === t.projectId && x.id !== t.id,

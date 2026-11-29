@@ -5,11 +5,11 @@
  */
 "use client";
 
-import { ArrowUp, BookOpen, Check, ChevronRight, Info, Pause, Pencil, Play, Plus, Trash2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
-import { Button, IconButton, Input, SectionLabel, Textarea } from "@/components/ui";
+import { ArrowUp, BookOpen, Check, ChevronRight, Pause, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button, IconButton, Input, SectionLabel } from "@/components/ui";
 import type { Task, TaskBoard } from "@/lib/models";
-import type { TaskPatch, TaskStep } from "@/lib/types";
+import type { TaskPatch } from "@/lib/types";
 import { cx } from "@/lib/utils";
 
 export function TaskList({
@@ -17,11 +17,14 @@ export function TaskList({
   onAdd,
   onUpdate,
   onDelete,
+  onSelectTask,
 }: {
   board: TaskBoard;
   onAdd: (title: string) => Promise<void>;
   onUpdate: (task: Task, patch: TaskPatch) => Promise<void>;
   onDelete: (task: Task) => Promise<void>;
+  /** Clicking a task opens its notepad (how-to + linked note). */
+  onSelectTask?: (task: Task) => void;
 }) {
   const [newTitle, setNewTitle] = useState("");
   const [adding, setAdding] = useState(false);
@@ -70,21 +73,21 @@ export function TaskList({
             </span>
           }>
             {board.now.map((t) => (
-              <TaskRow key={t.id} task={t} onUpdate={onUpdate} onDelete={onDelete} />
+              <TaskRow key={t.id} task={t} onUpdate={onUpdate} onDelete={onDelete} onSelectTask={onSelectTask} />
             ))}
           </Group>
         )}
 
         {board.next && (
           <Group label="Up next">
-            <TaskRow task={board.next} isNext onUpdate={onUpdate} onDelete={onDelete} />
+            <TaskRow task={board.next} isNext onUpdate={onUpdate} onDelete={onDelete} onSelectTask={onSelectTask} />
           </Group>
         )}
 
         {board.later.length > 0 && (
           <Group label={`Later · ${board.later.length}`}>
             {board.later.map((t) => (
-              <TaskRow key={t.id} task={t} onUpdate={onUpdate} onDelete={onDelete} />
+              <TaskRow key={t.id} task={t} onUpdate={onUpdate} onDelete={onDelete} onSelectTask={onSelectTask} />
             ))}
           </Group>
         )}
@@ -102,7 +105,7 @@ export function TaskList({
             {showDone && (
               <div className="mt-1.5 space-y-0.5">
                 {board.done.map((t) => (
-                  <TaskRow key={t.id} task={t} onUpdate={onUpdate} onDelete={onDelete} />
+                  <TaskRow key={t.id} task={t} onUpdate={onUpdate} onDelete={onDelete} onSelectTask={onSelectTask} />
                 ))}
               </div>
             )}
@@ -127,21 +130,37 @@ function TaskRow({
   isNext = false,
   onUpdate,
   onDelete,
+  onSelectTask,
 }: {
   task: Task;
   isNext?: boolean;
   onUpdate: (task: Task, patch: TaskPatch) => Promise<void>;
   onDelete: (task: Task) => Promise<void>;
+  onSelectTask?: (task: Task) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(task.title);
   const [busy, setBusy] = useState(false);
   const [newStep, setNewStep] = useState("");
-  // How-to explanation editors: one panel for the task, one for a step.
-  const [showHow, setShowHow] = useState(false);
-  const [howDraft, setHowDraft] = useState(task.explanation);
-  const [openStep, setOpenStep] = useState<string | null>(null);
-  const [stepDraft, setStepDraft] = useState<Record<string, string>>({});
+
+  // Single click opens the notepad; a double-click within the delay renames
+  // instead (so the existing double-click-to-edit keeps working).
+  const clickTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (clickTimer.current !== null) window.clearTimeout(clickTimer.current); }, []);
+  const openNotepad = () => {
+    if (clickTimer.current !== null) return;
+    clickTimer.current = window.setTimeout(() => {
+      clickTimer.current = null;
+      onSelectTask?.(task);
+    }, 250);
+  };
+  const openNotepadNow = () => {
+    if (clickTimer.current !== null) {
+      window.clearTimeout(clickTimer.current);
+      clickTimer.current = null;
+    }
+    onSelectTask?.(task);
+  };
 
   const run = async (patch: TaskPatch) => {
     setBusy(true);
@@ -162,16 +181,8 @@ function TaskRow({
   const addStep = async () => {
     const t = newStep.trim();
     if (!t) return;
-    const id = `s_${Date.now()}`;
     setNewStep("");
-    await run({ steps: [...task.steps, { id, title: t, done: false, explanation: "" }] });
-    // Open the new step's how-to editor so its explanation gets written now.
-    setStepDraft((m) => ({ ...m, [id]: "" }));
-    setOpenStep(id);
-  };
-  const saveStepExplanation = async (step: TaskStep, explanation: string) => {
-    const steps = task.steps.map((s) => (s.id === step.id ? { ...s, explanation: explanation.trim() } : s));
-    await run({ steps });
+    await run({ steps: [...task.steps, { id: `s_${Date.now()}`, title: t, done: false, explanation: "" }] });
   };
   const removeStep = async (idx: number) => {
     const steps = task.steps.filter((_, i) => i !== idx);
@@ -222,8 +233,15 @@ function TaskRow({
         ) : (
           <button
             type="button"
-            onDoubleClick={startEdit}
-            title="Double-click to edit"
+            onClick={openNotepad}
+            onDoubleClick={() => {
+              if (clickTimer.current !== null) {
+                window.clearTimeout(clickTimer.current);
+                clickTimer.current = null;
+              }
+              startEdit();
+            }}
+            title="Click for the notepad · double-click to rename"
             className={cx(
               "block w-full truncate text-left text-sm",
               task.isDone ? "text-ink-soft line-through" : "text-ink",
@@ -233,7 +251,7 @@ function TaskRow({
             {task.title}
           </button>
         )}
-        {!editing && !showHow && task.explanation && (
+        {!editing && task.explanation && (
           <p className="truncate text-[11px] text-ink-soft" title={task.explanation}>
             {task.explanation}
           </p>
@@ -253,11 +271,8 @@ function TaskRow({
 
       <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
         <IconButton
-          label={task.explanation ? "How to do this task" : "Add how-to explanation"}
-          onClick={() => {
-            setHowDraft(task.explanation);
-            setShowHow((v) => !v);
-          }}
+          label={task.explanation ? "Open the notepad" : "Open the notepad (add a how-to)"}
+          onClick={openNotepadNow}
         >
           <BookOpen size={13} className={task.explanation ? "text-moss" : undefined} />
         </IconButton>
@@ -291,34 +306,6 @@ function TaskRow({
       </div>
       </div>
 
-      {showHow && (
-        <div className="ml-7 mb-1 rounded border border-ink/10 bg-ink/[0.02] p-2">
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-soft">How to do this task</span>
-            <span className="shrink-0 text-[10px] text-ink-soft/70">{howDraft.length}/20000</span>
-          </div>
-          <Textarea
-            value={howDraft}
-            onChange={(e) => setHowDraft(e.target.value)}
-            placeholder="Complete guide: the actions in order — commands to run, files to touch, checks to make — and what done looks like."
-            className="min-h-28 text-xs"
-            maxLength={20000}
-          />
-          <div className="mt-1.5 flex items-center gap-2">
-            <Button
-              size="sm"
-              disabled={busy || howDraft.trim() === task.explanation}
-              onClick={() => void run({ explanation: howDraft.trim() })}
-            >
-              {busy ? "Saving…" : "Save"}
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setShowHow(false)}>
-              Close
-            </Button>
-          </div>
-        </div>
-      )}
-
       {task.steps.length > 0 && (
         <div className="ml-7 mt-1 space-y-0.5">
           {task.steps.map((step, idx) => (
@@ -338,18 +325,6 @@ function TaskRow({
               </span>
               <button
                 type="button"
-                onClick={() => {
-                  setStepDraft((m) => ({ ...m, [step.id]: m[step.id] ?? step.explanation }));
-                  setOpenStep(openStep === step.id ? null : step.id);
-                }}
-                className="shrink-0 text-ink-soft/0 transition-colors group-hover/step:text-ink-soft/60"
-                aria-label="How to do this step"
-                title="How to do this step"
-              >
-                <Info size={11} className={step.explanation ? "text-moss/80" : undefined} />
-              </button>
-              <button
-                type="button"
                 onClick={() => void removeStep(idx)}
                 className="shrink-0 text-ink-soft/0 transition-colors group-hover/step:text-ink-soft/60 hover:!text-[#A93B2A]"
                 aria-label="Remove step"
@@ -360,42 +335,6 @@ function TaskRow({
           ))}
         </div>
       )}
-
-      {openStep !== null &&
-        (() => {
-          const step = task.steps.find((sp) => sp.id === openStep);
-          if (!step) return null;
-          const value = stepDraft[openStep] ?? step.explanation;
-          return (
-            <div className="ml-7 mb-1 rounded border border-ink/10 bg-ink/[0.02] p-2">
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <span className="truncate text-[10px] font-semibold uppercase tracking-wide text-ink-soft">
-                  How to: {step.title}
-                </span>
-                <span className="shrink-0 text-[10px] text-ink-soft/70">{value.length}/20000</span>
-              </div>
-              <Textarea
-                value={value}
-                onChange={(e) => setStepDraft((m) => ({ ...m, [step.id]: e.target.value }))}
-                placeholder="How to perform this step — the actions in order and what done looks like."
-                className="min-h-20 text-xs"
-                maxLength={20000}
-              />
-              <div className="mt-1.5 flex items-center gap-2">
-                <Button
-                  size="sm"
-                  disabled={busy || value.trim() === step.explanation}
-                  onClick={() => void saveStepExplanation(step, value)}
-                >
-                  {busy ? "Saving…" : "Save"}
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setOpenStep(null)}>
-                  Close
-                </Button>
-              </div>
-            </div>
-          );
-        })()}
 
       <div className="ml-7 mt-1 flex gap-2">
         <Input
