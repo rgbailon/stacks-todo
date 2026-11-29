@@ -37,8 +37,29 @@ class FakeProvider {
     if (this.script.length === 0) throw new Error("fake provider script exhausted");
     const next = this.script.shift();
     if (next instanceof Error) throw next;
+    // A scripted tool input may be a function of the conversation so far —
+    // e.g. picking up the real project id the backend just created.
+    if (next.toolCalls?.some((c) => typeof c.input === "function")) {
+      return {
+        ...next,
+        toolCalls: next.toolCalls.map((c) =>
+          typeof c.input === "function" ? { ...c, input: c.input(request.turns) } : c,
+        ),
+      };
+    }
     return next;
   }
+}
+
+/** Pull the project id out of the latest `Created project … (projectId: …)` result. */
+function projectIdFrom(turns) {
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const t = turns[i];
+    if (t.role !== "toolResult") continue;
+    const m = /projectId: ([A-Za-z0-9_]+)/.exec(t.content);
+    if (m) return m[1];
+  }
+  return "";
 }
 
 async function main() {
@@ -83,14 +104,28 @@ async function main() {
     console.log("\nHappy path: create project → create task → create note → final reply:");
     const provider = new FakeProvider([
       { content: "", toolCalls: [{ id: "c1", name: "create_project", input: { title: "Agent test project", category: "idea" } }] },
-      { content: "", toolCalls: [{ id: "c2", name: "create_task", input: { projectId: "p_1", title: "First small step" } }] },
+      {
+        content: "",
+        toolCalls: [
+          {
+            id: "c2",
+            name: "create_task",
+            input: (turns) => ({ projectId: projectIdFrom(turns), title: "First small step" }),
+          },
+        ],
+      },
       {
         content: "",
         toolCalls: [
           {
             id: "c3",
             name: "create_note",
-            input: { projectId: "p_1", title: "Parts list", content: "- GPU\n- RAM", pinned: true },
+            input: (turns) => ({
+              projectId: projectIdFrom(turns),
+              title: "Parts list",
+              content: "- GPU\n- RAM",
+              pinned: true,
+            }),
           },
         ],
       },
@@ -150,6 +185,17 @@ async function main() {
 
     // -------------------------------------------------------- notes and tasks
     console.log("\nNotes and task updates use the real Stacks tools:");
+    // The backend is stateful now — seed real rows through the SAME bundled
+    // tools instance (and therefore the same store) that the agent uses.
+    const toolByName = new Map(tools.map((t) => [t.spec.name, t]));
+    const fixtureProjectResult = await toolByName
+      .get("create_project")
+      .execute({ title: "Fixture project" });
+    const fixtureProjectId = /projectId: ([A-Za-z0-9_]+)/.exec(fixtureProjectResult)?.[1];
+    const fixtureTaskResult = await toolByName
+      .get("create_task")
+      .execute({ projectId: fixtureProjectId, title: "Fixture task" });
+    const fixtureTaskId = /\(id: ([A-Za-z0-9_]+)\)/.exec(fixtureTaskResult)?.[1];
     const runNote = await runAgent({
       provider: new FakeProvider([
         {
@@ -158,7 +204,12 @@ async function main() {
             {
               id: "n1",
               name: "create_note",
-              input: { projectId: "p_1", title: "Parts list", content: "- GPU\n- RAM", pinned: true },
+              input: {
+                projectId: fixtureProjectId,
+                title: "Parts list",
+                content: "- GPU\n- RAM",
+                pinned: true,
+              },
             },
           ],
         },
@@ -172,7 +223,12 @@ async function main() {
 
     const runTask = await runAgent({
       provider: new FakeProvider([
-        { content: "", toolCalls: [{ id: "u1", name: "update_task", input: { taskId: "t_1", status: "done" } }] },
+        {
+          content: "",
+          toolCalls: [
+            { id: "u1", name: "update_task", input: { taskId: fixtureTaskId, status: "done" } },
+          ],
+        },
         { content: "Marked it done.", toolCalls: [] },
       ]),
       history: [],
@@ -183,7 +239,16 @@ async function main() {
 
     const runEmptyNote = await runAgent({
       provider: new FakeProvider([
-        { content: "", toolCalls: [{ id: "n2", name: "create_note", input: { projectId: "p_1", title: "Empty", content: "  " } }] },
+        {
+          content: "",
+          toolCalls: [
+            {
+              id: "n2",
+              name: "create_note",
+              input: { projectId: fixtureProjectId, title: "Empty", content: "  " },
+            },
+          ],
+        },
         { content: "What should the note say?", toolCalls: [] },
       ]),
       history: [],

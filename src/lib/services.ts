@@ -1,4 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke as tauriInvoke } from "@tauri-apps/api/core";
+import { invoke as webInvoke } from "../../scripts/ipc-stub.mjs";
 import type {
   FocusDTO,
   IdeaDTO,
@@ -23,9 +24,19 @@ export class ApiError extends Error {
 // camelCase (the `#[tauri::command]` default is `rename_all = "camelCase"`):
 // a Rust `project_id` must be sent as `projectId`, and single-word names must
 // match the Rust signature exactly (`update_note` takes `input`, not `patch`).
+//
+// Desktop runs against the real Rust commands; a plain browser (the web
+// preview, `npm run dev`) has no Tauri runtime, so it falls back to the local
+// backend in scripts/ipc-stub.mjs — same command semantics, persisted to
+// localStorage. Detecting at runtime (not build time) keeps `tauri dev` and
+// `tauri build` on the real IPC no matter which env vars are set.
+const hasTauri =
+  typeof window !== "undefined" &&
+  Boolean((window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__);
+
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   try {
-    return await invoke<T>(cmd, args);
+    return await (hasTauri ? tauriInvoke : webInvoke)<T>(cmd, args);
   } catch (e) {
     const msg = typeof e === "string" ? e : (e as { message?: string })?.message ?? String(e);
     throw new ApiError(msg);
