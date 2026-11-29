@@ -173,8 +173,8 @@ export function PromptLibrary({
                     label={armedId === prompt.id ? "Click again to delete" : "Delete prompt"}
                     onClick={() => remove(prompt)}
                     className={cx(
-                      "hover:bg-[#A93B2A]/10 hover:text-[#A93B2A]",
-                      armedId === prompt.id && "bg-[#A93B2A]/10 text-[#A93B2A]",
+                      "hover:bg-danger-ink/10 hover:text-danger-ink",
+                      armedId === prompt.id && "bg-danger-ink/10 text-danger-ink",
                     )}
                   >
                     <Trash2 size={13} />

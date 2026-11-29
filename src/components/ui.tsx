@@ -17,7 +17,7 @@ const VARIANTS: Record<Variant, string> = {
   accent: "bg-ember text-[#FFF6EE] shadow-sm hover:bg-ember-deep",
   soft: "border border-line bg-card text-ink hover:border-ink/30",
   ghost: "text-ink-soft hover:bg-ink/5 hover:text-ink",
-  danger: "text-[#A93B2A] hover:bg-[#A93B2A]/10",
+  danger: "text-danger-ink hover:bg-danger-ink/10",
   dangerSolid: "bg-[#A93B2A] text-white hover:bg-[#8C2F21]",
 };
 
@@ -152,7 +152,7 @@ export function ConfirmDialog({
 
 // ------------------------------------------------------------------- fields
 const FIELD =
-  "w-full rounded-lg border border-line bg-white/70 px-3 py-2 text-sm text-ink placeholder:text-ink-soft/50 transition focus:border-ember/60 focus:outline-none focus:ring-2 focus:ring-ember/20";
+  "w-full rounded-lg border border-line bg-card/70 px-3 py-2 text-sm text-ink placeholder:text-ink-soft/50 transition focus:border-ember/60 focus:outline-none focus:ring-2 focus:ring-ember/20";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input {...props} className={cx(FIELD, className)} />;

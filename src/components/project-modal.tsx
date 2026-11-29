@@ -109,7 +109,7 @@ export function ProjectModal({
       size="lg"
       footer={
         <>
-          {error && <span className="mr-auto text-xs text-[#A93B2A]">{error}</span>}
+          {error && <span className="mr-auto text-xs text-danger-ink">{error}</span>}
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
           <Button variant="accent" type="submit" form={FORM_ID} disabled={saving}>
             {saving ? <Spinner /> : initial ? "Save changes" : "Create project"}

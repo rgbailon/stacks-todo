@@ -202,7 +202,7 @@ function NoteEditor({
           </p>
         </>
       ) : (
-        <div className="mt-3 min-h-[280px] rounded-lg border border-line bg-white/50 p-4">
+        <div className="mt-3 min-h-[280px] rounded-lg border border-line bg-card/50 p-4">
           {content.trim()
             ? <Markdown text={content} />
             : <p className="text-sm italic text-ink-soft/60">Nothing to preview yet.</p>}

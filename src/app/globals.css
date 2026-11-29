@@ -1,8 +1,15 @@
 @import "tailwindcss";
 
+/* Class-based dark mode: <html class="dark"> (set before paint by the
+   inline script in index.html, kept in sync by src/lib/theme.ts). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
   Stacks design tokens — warm paper, ink, one ember accent.
   Change a token here and the whole app follows.
+  Dark theme redefines the same vars under .dark, so every token-based
+  utility flips automatically; only self-contained colors (covers, code
+  blocks) stay fixed by design.
 */
 @theme {
   --color-paper: #f6f2ea;
@@ -14,10 +21,30 @@
   --color-ember: #b44a22;
   --color-ember-deep: #8f3a1b;
   --color-moss: #3e6b50;
+  --color-danger-ink: #a93b2a;
 
   --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root {
+  color-scheme: light;
+}
+
+/* Warm dark palette — charcoal versions of the same paper family. */
+.dark {
+  color-scheme: dark;
+  --color-paper: #17150f;
+  --color-paper2: #201d16;
+  --color-card: #25221b;
+  --color-ink: #f2eee4;
+  --color-ink-soft: #a89f8f;
+  --color-line: #3a362c;
+  --color-ember: #bf5426;
+  --color-ember-deep: #9e441c;
+  --color-moss: #86bc97;
+  --color-danger-ink: #e8907e;
 }
 
 html {

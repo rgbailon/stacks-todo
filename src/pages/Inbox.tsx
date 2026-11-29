@@ -140,7 +140,7 @@ export default function InboxPage() {
                   <IconButton
                     label="Discard idea"
                     onClick={() => void discard(idea)}
-                    className="hover:bg-[#A93B2A]/10 hover:text-[#A93B2A]"
+                    className="hover:bg-danger-ink/10 hover:text-danger-ink"
                   >
                     <Trash2 size={14} />
                   </IconButton>

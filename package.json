@@ -13,7 +13,8 @@
     "check:agent": "node scripts/check-agent.mjs",
     "check:opencode": "node scripts/check-opencode.mjs",
     "check:agent-live": "node scripts/check-agent-live.mjs",
-    "check:prompts": "node scripts/check-prompts.mjs"
+    "check:prompts": "node scripts/check-prompts.mjs",
+    "check:ai-settings": "node scripts/check-ai-settings.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.5",
@@ -24,6 +25,7 @@
     "react-router-dom": "^7.13.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@tailwindcss/postcss": "4.1.17",
     "@tauri-apps/cli": "^2.10.1",
     "@types/node": "22.19.15",
@@ -32,9 +34,12 @@
     "@vitejs/plugin-react": "^4.4.1",
     "autoprefixer": "^10.4.20",
     "eslint": "9.39.4",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
     "postcss": "8.5.23",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3",
+    "typescript-eslint": "^8.74.0",
     "vite": "^6.3.5"
   }
 }

@@ -4,10 +4,11 @@
  */
 "use client";
 
-import { Bot, Inbox, LibraryBig, Target, type LucideIcon } from "lucide-react";
+import { Bot, Inbox, LibraryBig, Monitor, Moon, Sun, Target, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { api } from "@/lib/services";
+import { theme } from "@/lib/theme";
 import { cx, formatToday } from "@/lib/utils";
 
 const NAV: { href: string; label: string; icon: LucideIcon }[] = [
@@ -30,6 +31,30 @@ function Brand({ compact = false }: { compact?: boolean }) {
         )}
       </span>
     </Link>
+  );
+}
+
+function ThemeToggle({ compact = false }: { compact?: boolean }) {
+  const state = useSyncExternalStore(theme.subscribe, theme.getSnapshot, theme.getSnapshot);
+  const Icon = state.mode === "system" ? Monitor : state.mode === "light" ? Sun : Moon;
+  const name = state.mode === "system" ? "System" : state.mode === "light" ? "Light" : "Dark";
+  return (
+    <button
+      type="button"
+      onClick={theme.cycle}
+      title={`Theme: ${name}${state.mode === "system" ? ` (${state.resolved})` : ""} — click to switch`}
+      aria-label={`Theme: ${name}. Click to switch.`}
+      className={cx(
+        "flex items-center gap-2 rounded-lg font-medium text-ink-soft transition-colors hover:bg-ink/5 hover:text-ink",
+        compact ? "px-2 py-1.5" : "w-full px-3 py-2 text-sm",
+      )}
+    >
+      <Icon size={compact ? 14 : 15} />
+      {!compact && <span>{name}</span>}
+      {!compact && state.mode === "system" && (
+        <span className="ml-auto text-[10px] uppercase tracking-wide text-ink-soft/60">{state.resolved}</span>
+      )}
+    </button>
   );
 }
 
@@ -83,7 +108,8 @@ export function Shell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        <div className="mt-auto space-y-2">
+        <div className="mt-auto space-y-2 border-t border-line pt-3">
+          <ThemeToggle />
           <p className="text-xs font-medium text-ink-soft">{today}</p>
           <p className="text-[11px] leading-relaxed text-ink-soft/70">A quiet shelf for loud ideas.</p>
         </div>
@@ -116,6 +142,7 @@ export function Shell({ children }: { children: ReactNode }) {
               );
             })}
           </nav>
+          <ThemeToggle compact />
         </div>
       </header>
 

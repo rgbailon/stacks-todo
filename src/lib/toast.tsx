@@ -52,9 +52,10 @@ const ICONS: Record<ToastTone, typeof Info> = {
 };
 
 const ICON_COLOR: Record<ToastTone, string> = {
-  success: "text-[#9BD4A8]",
-  error: "text-[#F2A48E]",
-  info: "text-[#D8C9A8]",
+  // Toasts sit on bg-ink (dark in light mode, light in dark mode).
+  success: "text-[#9BD4A8] dark:text-[#3e6b50]",
+  error: "text-[#F2A48E] dark:text-[#a93b2a]",
+  info: "text-[#D8C9A8] dark:text-[#756c5e]",
 };
 
 export function Toaster() {
