@@ -52,7 +52,9 @@ class ProjectService {
 }
 
 class TaskService {
-  create(projectId: string, title: string, steps?: TaskStep[]): Promise<TaskDTO> { return call("create_task", { projectId, title, steps: steps ?? [] }); }
+  create(projectId: string, title: string, steps?: TaskStep[], explanation?: string): Promise<TaskDTO> {
+    return call("create_task", { projectId, title, steps: steps ?? [], explanation: explanation ?? "" });
+  }
   update(id: string, patch: TaskPatch): Promise<TaskDTO> { return call("update_task", { id, patch }); }
   remove(id: string): Promise<{ ok: boolean }> { return call("delete_task", { id }).then(() => ({ ok: true })); }
 }

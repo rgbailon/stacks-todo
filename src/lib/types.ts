@@ -53,6 +53,8 @@ export interface TaskStep {
   id: string;
   title: string;
   done: boolean;
+  /** How to perform this step. */
+  explanation: string;
 }
 
 export interface TaskDTO {
@@ -64,6 +66,8 @@ export interface TaskDTO {
   createdAt: string;
   completedAt: string | null;
   steps: TaskStep[];
+  /** Complete how-to: how to do this task from start to finish. */
+  explanation: string;
 }
 
 export interface NoteDTO {
@@ -118,6 +122,8 @@ export interface TaskPatch {
   makeNext?: boolean;
   /** Replace the task's step checklist. */
   steps?: TaskStep[];
+  /** Replace the task's how-to explanation ("" clears it). */
+  explanation?: string;
 }
 
 export interface NoteInput {

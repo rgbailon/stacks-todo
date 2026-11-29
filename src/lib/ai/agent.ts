@@ -19,6 +19,7 @@ How Stacks works:
 - A project has a title, description, category, cover palette, icon and status (active | paused | completed).
 - A project's plan is an ordered list of tasks. Task statuses: todo (unstarted), doing (in motion), done. New tasks are added as todo; the first todo is "up next".
 - A task can carry a checklist of steps (subtasks). When a goal has clear sub-steps, add them to the task so the user can tick them off. Use create_task's 'steps' array or update_task's 'steps'.
+- Every task carries an \`explanation\` — a complete how-to for doing it — and every step can carry its own short explanation of how to perform that step.
 - Notes live inside a project. A note has a title, a body, and an optional pinned flag. Use notes for reference material, decisions, checklists, and longer thoughts; use tasks for actionable next steps.
 - Categories: development, business, idea, learning, personal.
 - Cover palettes: ember, moss, ocean, plum, amber, rose, teal, graphite.
@@ -33,7 +34,8 @@ Rules:
 6. When the user asks to "remember", "write down", or "save" something, use create_note when it belongs to a project; use capture_idea only for a loose thought with no project yet.
 7. When asked to plan or build something, do NOT stop after creating the project. You must continue: create every task (with steps) before writing your final reply. Use the project id returned by create_project for the create_task calls. Once you have the id, batch all create_task calls for that project into a single response.
 7. Keep replies short (2–5 sentences), warm and concrete. When you created or changed things, say what and point out they are now in the Library.
-8. If a name or other essential detail is missing, ask one concise question instead of guessing. When you can safely default, do it and mention the choice.`;
+8. If a name or other essential detail is missing, ask one concise question instead of guessing. When you can safely default, do it and mention the choice.
+9. Every task you create MUST include a complete \`explanation\`: how to do the task from start to finish — the concrete actions in order (commands to run, files to touch, things to check) and what "done" looks like. Every entry in \`steps\` MUST include its own \`explanation\` saying how to perform that step. Never leave either empty; write them for someone doing the work without you.`;
 
 export interface AppTool {
   spec: AgentToolSpec;
@@ -53,6 +55,7 @@ const str = (value: unknown): string => (value == null ? "" : String(value));
 const MAX_TITLE = 1_000;
 const MAX_NOTE_CONTENT = 200_000;
 const MAX_IDEA_TEXT = 20_000;
+const MAX_EXPLANATION = 20_000;
 /** Notes are sent to the model as context; keep the preview generous. */
 const NOTE_PREVIEW = 40_000;
 
@@ -82,6 +85,36 @@ function noteBody(value: unknown): string {
 }
 
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+type TaskStepInput = { id: string; title: string; done: boolean; explanation: string };
+
+/**
+ * Normalize a `steps` array from the model. Every step needs a title AND an
+ * explanation of how to perform it — a step without one is rejected so the
+ * model fixes its input instead of silently shipping a bare checklist.
+ */
+function stepsInput(value: unknown): TaskStepInput[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const out: TaskStepInput[] = [];
+  value.forEach((raw, i) => {
+    const rec = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
+    const title = str(rec?.title).trim();
+    if (!title) return;
+    const explanation = str(rec?.explanation).trim();
+    if (!explanation) {
+      throw new ToolInputError(
+        `Step ${i + 1} ("${title}") needs an \`explanation\` — say how to perform that step.`,
+      );
+    }
+    out.push({
+      id: str(rec?.id) || `s_${i}`,
+      title,
+      done: rec?.done === true,
+      explanation,
+    });
+  });
+  return out;
+}
 
 export function createAppTools(): AppTool[] {
   return [
@@ -174,7 +207,14 @@ export function createAppTools(): AppTool[] {
             status: detail.project.status,
             stats: detail.project.stats,
           },
-          tasks: detail.tasks.map((t) => ({ id: t.id, title: t.title, status: t.status, position: t.position, steps: t.steps })),
+          tasks: detail.tasks.map((t) => ({
+            id: t.id,
+            title: t.title,
+            status: t.status,
+            position: t.position,
+            steps: t.steps,
+            explanation: t.explanation,
+          })),
           notes: detail.notes.map((n) => ({
             id: n.id,
             title: n.title,
@@ -189,39 +229,43 @@ export function createAppTools(): AppTool[] {
       spec: {
         name: "create_task",
         description:
-          "Add a task to a project's plan. The task starts as todo. Use a small, concrete next-step title.",
+          "Add a task to a project's plan. The task starts as todo. Use a small, concrete next-step title, and always include the explanation (how to do it) plus optional step explanations.",
         input_schema: {
           type: "object",
           properties: {
             projectId: { type: "string", description: "Project id from list_projects" },
             title: { type: "string", description: "The task — small and concrete (~15–60 min of work)" },
+            explanation: {
+              type: "string",
+              description:
+                "Complete how-to for this task: the actions in order (commands, files, checks) and what done looks like",
+            },
             steps: {
               type: "array",
               description: "Optional checklist of steps that make up this task (each becomes a subtask).",
               items: {
                 type: "object",
-                properties: { title: { type: "string", description: "Step title" } },
-                required: ["title"],
+                properties: {
+                  title: { type: "string", description: "Step title" },
+                  explanation: { type: "string", description: "How to perform this step" },
+                },
+                required: ["title", "explanation"],
                 additionalProperties: false,
               },
             },
           },
-          required: ["projectId", "title"],
+          required: ["projectId", "title", "explanation"],
           additionalProperties: false,
         },
       },
       execute: async (input) => {
         const projectId = requiredText(input.projectId, "projectId", MAX_TITLE);
         const title = requiredText(input.title, "title", MAX_TITLE);
-        const steps = Array.isArray(input.steps)
-          ? input.steps
-              .map((s) => (s && typeof s === "object" ? String((s as Record<string, unknown>).title ?? "").trim() : ""))
-              .filter(Boolean)
-              .map((t, i) => ({ id: `s_${i}`, title: t, done: false }))
-          : undefined;
+        const explanation = requiredText(input.explanation, "explanation", MAX_EXPLANATION);
+        const steps = stepsInput(input.steps);
         // Resolves the "not found" case with a clear message before creating.
         const detail = await api.projects.get(projectId);
-        const created = await api.tasks.create(projectId, title, steps);
+        const created = await api.tasks.create(projectId, title, steps, explanation);
         if (!created) throw new ToolInputError(`Project ${projectId} no longer exists.`);
         return `Added task "${created.title}" (id: ${created.id})${steps ? ` with ${steps.length} step(s)` : ""} to project "${detail.project.title}".`;
       },
@@ -238,6 +282,10 @@ export function createAppTools(): AppTool[] {
             title: { type: "string", description: "New task title" },
             status: { type: "string", enum: ["todo", "doing", "done"], description: "New task status" },
             makeNext: { type: "boolean", description: "Move this task to the front of the todo queue" },
+            explanation: {
+              type: "string",
+              description: "Replace the task's how-to explanation (complete guide for doing the task)",
+            },
             steps: {
               type: "array",
               description: "Replace the task's step checklist.",
@@ -269,19 +317,12 @@ export function createAppTools(): AppTool[] {
           patch.status = status;
         }
         if (input.makeNext != null) patch.makeNext = input.makeNext === true;
+        if (input.explanation != null) patch.explanation = str(input.explanation);
         if (Array.isArray(input.steps)) {
-          patch.steps = input.steps
-            .map((s, i) => {
-              if (!s || typeof s !== "object") return null;
-              const rec = s as Record<string, unknown>;
-              const t = String(rec.title ?? "").trim();
-              if (!t) return null;
-              return { id: String(rec.id ?? `s_${i}`), title: t, done: rec.done === true };
-            })
-            .filter((x): x is { id: string; title: string; done: boolean } => x !== null);
+          patch.steps = stepsInput(input.steps);
         }
         if (Object.keys(patch).length === 0) {
-          throw new ToolInputError("Provide at least one of `title`, `status`, or `makeNext`.");
+          throw new ToolInputError("Provide at least one of `title`, `status`, `makeNext`, or `explanation`.");
         }
         const updated = await api.tasks.update(taskId, patch);
         return `Updated task "${updated.title}" (status: ${updated.status}).`;

@@ -134,6 +134,11 @@ function FocusRow({
           {task.title}
         </Link>
         <p className="mt-0.5 truncate text-xs text-ink-soft">{task.project.title}</p>
+        {task.explanation && (
+          <p className="mt-0.5 truncate text-[11px] text-ink-soft/80" title={task.explanation}>
+            {task.explanation}
+          </p>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         {showStart && (

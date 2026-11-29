@@ -99,6 +99,7 @@ async function main() {
     );
     assert(SYSTEM_PROMPT.includes("Stacks"), "system prompt names the app");
     assert(SYSTEM_PROMPT.includes("notes"), "system prompt explains notes");
+    assert(SYSTEM_PROMPT.includes("explanation"), "system prompt requires task explanations");
 
     // ------------------------------------------------------- happy-path loop
     console.log("\nHappy path: create project → create task → create note → final reply:");
@@ -110,7 +111,16 @@ async function main() {
           {
             id: "c2",
             name: "create_task",
-            input: (turns) => ({ projectId: projectIdFrom(turns), title: "First small step" }),
+            input: (turns) => ({
+              projectId: projectIdFrom(turns),
+              title: "First small step",
+              explanation:
+                "Open the project, add a task titled First small step, and confirm it appears under Up next.",
+              steps: [
+                { title: "Open project", explanation: "Click the project card in the Library." },
+                { title: "Add the task", explanation: "Type the title in the plan and press Enter." },
+              ],
+            }),
           },
         ],
       },
@@ -194,8 +204,35 @@ async function main() {
     const fixtureProjectId = /projectId: ([A-Za-z0-9_]+)/.exec(fixtureProjectResult)?.[1];
     const fixtureTaskResult = await toolByName
       .get("create_task")
-      .execute({ projectId: fixtureProjectId, title: "Fixture task" });
+      .execute({
+        projectId: fixtureProjectId,
+        title: "Fixture task",
+        explanation: "Run the fixture: open the project, add the task, verify it shows up.",
+        steps: [
+          { title: "Open project", explanation: "Click the project card in the Library." },
+          { title: "Add task", explanation: "Type the title and press Enter." },
+        ],
+      });
     const fixtureTaskId = /\(id: ([A-Za-z0-9_]+)\)/.exec(fixtureTaskResult)?.[1];
+    // The how-to explanation must round-trip through get_project.
+    const fixtureShown = await toolByName.get("get_project").execute({ projectId: fixtureProjectId });
+    assert(
+      fixtureShown.includes("Run the fixture: open the project"),
+      "get_project returns the task explanation",
+    );
+    assert(
+      fixtureShown.includes("Click the project card in the Library"),
+      "get_project returns step explanations",
+    );
+    // create_task without an explanation must be rejected with a clear error.
+    try {
+      await toolByName
+        .get("create_task")
+        .execute({ projectId: fixtureProjectId, title: "No explanation" });
+      throw new Error("expected create_task without explanation to be rejected");
+    } catch (e) {
+      assert(/explanation/.test(e.message), "missing explanation error names the field");
+    }
     const runNote = await runAgent({
       provider: new FakeProvider([
         {
