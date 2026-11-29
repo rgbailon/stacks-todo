@@ -731,8 +731,24 @@ pub fn seed(state: tauri::State<DbState>) -> Result<serde_json::Value, String> {
 
 // ---------- opencode server management ----------
 
+/// Windows gives every spawned console process its own window — the
+/// `--version` probe flashed on launch and `opencode serve` (stdout/stderr
+/// nulled) showed up as a blank terminal. CREATE_NO_WINDOW keeps the child
+/// running without any window; no-op elsewhere.
+#[cfg(windows)]
+fn hide_console(cmd: &mut std::process::Command) {
+    use std::os::windows::process::CommandExt;
+    cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+}
+
+#[cfg(not(windows))]
+fn hide_console(_cmd: &mut std::process::Command) {}
+
 fn find_opencode_binary() -> Option<String> {
-    let probe = std::process::Command::new("opencode").arg("--version").output();
+    let mut probe_cmd = std::process::Command::new("opencode");
+    probe_cmd.arg("--version");
+    hide_console(&mut probe_cmd);
+    let probe = probe_cmd.output();
     if probe.map(|o| o.status.success()).unwrap_or(false) {
         return Some("opencode".to_string());
     }
@@ -779,6 +795,7 @@ pub fn start_opencode_server(
         .env("OPENCODE_PASSWORD", &password)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
+    hide_console(&mut cmd);
     let child = cmd.spawn().map_err(|e| format!("failed to start opencode: {}", e))?;
     *guard = Some(child);
     Ok(format!("started opencode on port {}", port))
