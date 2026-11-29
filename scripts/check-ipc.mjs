@@ -62,7 +62,18 @@ async function main() {
     // real rows (the key-casing contract is what this script guards).
     console.log("Every api method must resolve against Tauri's camelCase keys:");
     const project = await api.projects.create({ title: "fixture" });
-    const task = await api.tasks.create(project.id, "do it");
+    const task = await api.tasks.create(
+      project.id,
+      "do it",
+      [{ id: "s1", title: "Step one", done: false, explanation: "Do the thing first." }],
+      "How to do it: do the thing, then verify.",
+    );
+    if (task.explanation !== "How to do it: do the thing, then verify.") {
+      throw new Error(`tasks.create dropped the explanation: ${JSON.stringify(task.explanation)}`);
+    }
+    if (task.steps?.[0]?.explanation !== "Do the thing first.") {
+      throw new Error(`tasks.create dropped the step explanation: ${JSON.stringify(task.steps)}`);
+    }
     const note = await api.notes.create(project.id, { title: "n", content: "c" });
     const idea = await api.ideas.capture("hello");
     const idea2 = await api.ideas.capture("second");
@@ -73,6 +84,12 @@ async function main() {
     await check("projects.update", () => api.projects.update(project.id, { title: "t2" }));
     await check("tasks.create", () => api.tasks.create(project.id, "another"));
     await check("tasks.update", () => api.tasks.update(task.id, { makeNext: true }));
+    await check("tasks.update explanation", async () => {
+      const updated = await api.tasks.update(task.id, { explanation: "Updated how-to text." });
+      if (updated.explanation !== "Updated how-to text.") {
+        throw new Error(`explanation not persisted: ${JSON.stringify(updated.explanation)}`);
+      }
+    });
     await check("notes.create", () => api.notes.create(project.id, { title: "n2", content: "c3" }));
     await check("notes.update", () => api.notes.update(note.id, { content: "c2" }));
     await check("ideas.list", () => api.ideas.list());

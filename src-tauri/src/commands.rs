@@ -37,6 +37,9 @@ pub struct TaskStepDto {
     pub id: String,
     pub title: String,
     pub done: bool,
+    /// How to perform this step (hand-written steps may leave it empty).
+    #[serde(default)]
+    pub explanation: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -50,6 +53,8 @@ pub struct TaskDto {
     pub created_at: String,
     pub completed_at: Option<String>,
     pub steps: Vec<TaskStepDto>,
+    /// Complete how-to for doing this task from start to finish.
+    pub explanation: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -136,6 +141,7 @@ pub struct TaskPatch {
     pub status: Option<String>,
     pub make_next: Option<bool>,
     pub steps: Option<Vec<TaskStepDto>>,
+    pub explanation: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -201,7 +207,7 @@ fn to_project(row: &(String, String, String, String, String, String, String, Str
     }
 }
 
-fn to_task(row: &(String, String, String, String, i64, String, Option<String>, String)) -> TaskDto {
+fn to_task(row: &(String, String, String, String, i64, String, Option<String>, String, String)) -> TaskDto {
     let steps: Vec<TaskStepDto> = serde_json::from_str(&row.7).unwrap_or_default();
     TaskDto {
         id: row.0.clone(),
@@ -212,6 +218,7 @@ fn to_task(row: &(String, String, String, String, i64, String, Option<String>, S
         created_at: row.5.clone(),
         completed_at: row.6.clone(),
         steps,
+        explanation: row.8.clone(),
     }
 }
 
@@ -252,7 +259,8 @@ pub fn init_schema(conn: &Connection) {
             position INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL,
             completed_at TEXT,
-            steps TEXT NOT NULL DEFAULT '[]'
+            steps TEXT NOT NULL DEFAULT '[]',
+            explanation TEXT NOT NULL DEFAULT ''
         );
         CREATE INDEX IF NOT EXISTS tasks_project_idx ON tasks(project_id);
         CREATE TABLE IF NOT EXISTS notes (
@@ -273,6 +281,8 @@ pub fn init_schema(conn: &Connection) {
     ).unwrap();
     // Migration: add steps column to existing databases.
     let _ = conn.execute("ALTER TABLE tasks ADD COLUMN steps TEXT NOT NULL DEFAULT '[]'", []);
+    // Migration: per-task how-to explanations.
+    let _ = conn.execute("ALTER TABLE tasks ADD COLUMN explanation TEXT NOT NULL DEFAULT ''", []);
 }
 
 // ---------- commands ----------
@@ -310,9 +320,9 @@ pub fn get_project(state: tauri::State<DbState>, id: String) -> Result<ProjectDe
         |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?, r.get::<_, String>(5)?, r.get::<_, String>(6)?, r.get::<_, String>(7)?, r.get::<_, String>(8)?, r.get::<_, Option<String>>(9)?)),
     ).map_err(|_| "not found".to_string())?;
 
-    let mut tstmt = conn.prepare("SELECT id,project_id,title,status,position,created_at,completed_at,steps FROM tasks WHERE project_id = ?1 ORDER BY position ASC, created_at ASC").map_err(|e| e.to_string())?;
+    let mut tstmt = conn.prepare("SELECT id,project_id,title,status,position,created_at,completed_at,steps,explanation FROM tasks WHERE project_id = ?1 ORDER BY position ASC, created_at ASC").map_err(|e| e.to_string())?;
     let trows = tstmt.query_map(params![id], |r| {
-        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)?, r.get::<_, String>(5)?, r.get::<_, Option<String>>(6)?, r.get::<_, String>(7)?))
+        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)?, r.get::<_, String>(5)?, r.get::<_, Option<String>>(6)?, r.get::<_, String>(7)?, r.get::<_, String>(8)?))
     }).map_err(|e| e.to_string())?;
     let mut tasks = vec![];
     for t in trows { tasks.push(to_task(&t.map_err(|e| e.to_string())?)); }
@@ -395,7 +405,7 @@ pub fn delete_project(state: tauri::State<DbState>, id: String) -> Result<bool, 
 }
 
 #[tauri::command]
-pub fn create_task(state: tauri::State<DbState>, project_id: String, title: String, steps: Option<Vec<TaskStepDto>>) -> Result<Option<TaskDto>, String> {
+pub fn create_task(state: tauri::State<DbState>, project_id: String, title: String, steps: Option<Vec<TaskStepDto>>, explanation: Option<String>) -> Result<Option<TaskDto>, String> {
     let conn = state.0.lock().map_err(|e| e.to_string())?;
     // check project exists
     let exists: i64 = conn.query_row("SELECT COUNT(*) FROM projects WHERE id = ?1", params![project_id], |r| r.get::<_, i64>(0)).unwrap_or(0);
@@ -405,14 +415,14 @@ pub fn create_task(state: tauri::State<DbState>, project_id: String, title: Stri
     let t = ts();
     let steps_json = serde_json::to_string(&steps.unwrap_or_default()).unwrap_or_else(|_| "[]".to_string());
     conn.execute(
-        "INSERT INTO tasks (id,project_id,title,status,position,created_at,steps) VALUES (?1,?2,?3,'todo',?4,?5,?6)",
-        params![id, project_id.clone(), title, m + 1, t, steps_json],
+        "INSERT INTO tasks (id,project_id,title,status,position,created_at,steps,explanation) VALUES (?1,?2,?3,'todo',?4,?5,?6,?7)",
+        params![id, project_id.clone(), title, m + 1, t, steps_json, explanation.unwrap_or_default()],
     ).map_err(|e| e.to_string())?;
     let _ = conn.execute("UPDATE projects SET updated_at = ?1 WHERE id = ?2", params![ts(), project_id]);
     let row = conn.query_row(
-        "SELECT id,project_id,title,status,position,created_at,completed_at,steps FROM tasks WHERE id = ?1",
+        "SELECT id,project_id,title,status,position,created_at,completed_at,steps,explanation FROM tasks WHERE id = ?1",
         params![id],
-        |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)?, r.get::<_, String>(5)?, r.get::<_, Option<String>>(6)?, r.get::<_, String>(7)?)),
+        |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)?, r.get::<_, String>(5)?, r.get::<_, Option<String>>(6)?, r.get::<_, String>(7)?, r.get::<_, String>(8)?)),
     ).map_err(|e| e.to_string())?;
     Ok(Some(to_task(&row)))
 }
@@ -421,9 +431,9 @@ pub fn create_task(state: tauri::State<DbState>, project_id: String, title: Stri
 pub fn update_task(state: tauri::State<DbState>, id: String, patch: TaskPatch) -> Result<TaskDto, String> {
     let conn = state.0.lock().map_err(|e| e.to_string())?;
     let existing = conn.query_row(
-        "SELECT id,project_id,title,status,position,created_at,completed_at,steps FROM tasks WHERE id = ?1",
+        "SELECT id,project_id,title,status,position,created_at,completed_at,steps,explanation FROM tasks WHERE id = ?1",
         params![id],
-        |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)?, r.get::<_, String>(5)?, r.get::<_, Option<String>>(6)?, r.get::<_, String>(7)?)),
+        |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)?, r.get::<_, String>(5)?, r.get::<_, Option<String>>(6)?, r.get::<_, String>(7)?, r.get::<_, String>(8)?)),
     ).map_err(|_| "not found".to_string())?;
     let project_id = existing.1.clone();
     if let Some(v) = &patch.title {
@@ -445,11 +455,14 @@ pub fn update_task(state: tauri::State<DbState>, id: String, patch: TaskPatch) -
         let sj = serde_json::to_string(v).unwrap_or_else(|_| "[]".to_string());
         let _ = conn.execute("UPDATE tasks SET steps = ?1 WHERE id = ?2", params![sj, id]);
     }
+    if let Some(v) = &patch.explanation {
+        let _ = conn.execute("UPDATE tasks SET explanation = ?1 WHERE id = ?2", params![v, id]);
+    }
     let _ = conn.execute("UPDATE projects SET updated_at = ?1 WHERE id = ?2", params![ts(), project_id]);
     let row = conn.query_row(
-        "SELECT id,project_id,title,status,position,created_at,completed_at,steps FROM tasks WHERE id = ?1",
+        "SELECT id,project_id,title,status,position,created_at,completed_at,steps,explanation FROM tasks WHERE id = ?1",
         params![id],
-        |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)?, r.get::<_, String>(5)?, r.get::<_, Option<String>>(6)?, r.get::<_, String>(7)?)),
+        |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)?, r.get::<_, String>(5)?, r.get::<_, Option<String>>(6)?, r.get::<_, String>(7)?, r.get::<_, String>(8)?)),
     ).map_err(|_| "not found".to_string())?;
     Ok(to_task(&row))
 }
@@ -593,11 +606,11 @@ pub fn focus(state: tauri::State<DbState>) -> Result<FocusDto, String> {
     // tasks for active projects
     let ids: Vec<String> = active.iter().map(|a| a.0.clone()).collect();
     let placeholders = ids.iter().map(|_| "?").collect::<Vec<_>>().join(",");
-    let q = format!("SELECT id,project_id,title,status,position,created_at,completed_at,steps FROM tasks WHERE project_id IN ({}) ORDER BY position ASC, created_at ASC", placeholders);
+    let q = format!("SELECT id,project_id,title,status,position,created_at,completed_at,steps,explanation FROM tasks WHERE project_id IN ({}) ORDER BY position ASC, created_at ASC", placeholders);
     let mut tstmt = conn.prepare(&q).map_err(|e| e.to_string())?;
     let params: Vec<&dyn rusqlite::ToSql> = ids.iter().map(|s| s as &dyn rusqlite::ToSql).collect();
     let trows = tstmt.query_map(params.as_slice(), |r| {
-        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)?, r.get::<_, String>(5)?, r.get::<_, Option<String>>(6)?, r.get::<_, String>(7)?))
+        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, i64>(4)?, r.get::<_, String>(5)?, r.get::<_, Option<String>>(6)?, r.get::<_, String>(7)?, r.get::<_, String>(8)?))
     }).map_err(|e| e.to_string())?;
     let mut tasks: Vec<(String, String, String, String, i64, String, Option<String>, String)> = vec![];
     for t in trows { tasks.push(t.map_err(|e| e.to_string())?); }
